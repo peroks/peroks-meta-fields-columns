@@ -103,12 +103,11 @@ A post, term or user meta field is only shown to a user who may edit it, but a c
 
 == Screenshots ==
 
-1. Settings > Peroks Meta Fields and Columns: the fields and columns defined for post, term and user meta.
-2. Adding a definition for a new meta key: the key, the field type and the column in the list table.
-3. Post fields in the block editor: text, media with a focal point, checkboxes and a color palette.
-4. A settings page in the classic admin: text, email, password, color, date, time, radio, number and toggle fields.
-5. A category edit screen in the classic admin: rich text, media with a focal point, a color palette and checkboxes.
-6. Sortable columns in the post list table.
+1. Selection of term, user and setting fields in the classic admin: text, number, color, color palette, date, time, multibox, radio, post picker, list, rich text, media and a focal point.
+2. Selection of post meta fields in the block editor (in the inspector panel): text, textarea, list, number, color, color palette, date, time, multibox, radio, dropdown, post picker, media and two focal points.
+3. Settings > Peroks Meta Fields and Columns: the fields and columns defined for post, term and user meta.
+4. Adding a definition for a new meta key: the key, the field type and the column in the list table.
+5. Sortable columns in the post list table.
 
 == Changelog ==
 
