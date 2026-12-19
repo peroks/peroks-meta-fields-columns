@@ -39,7 +39,7 @@ meta key is new or already registered:
 Go to **Settings > Peroks Meta Fields and Columns**. The table lists the fields and columns defined for post, term and
 user meta. You can search it, filter it by meta type, edit a definition, and delete one or several.
 
-![The Peroks Meta Fields and Columns admin screen: the fields and columns defined for post, term and user meta](.wordpress-org/screenshot-01.png)
+![The Peroks Meta Fields and Columns admin screen: the fields and columns defined for post, term and user meta](.wordpress-org/screenshot-3.png)
 
 Use **Add new** to define a field, a column or both. The menu next to the button chooses what to add: a meta key that is
 already registered, or **Create new meta key**.
@@ -51,7 +51,7 @@ A definition either
 - **defines a new meta key**: the label, type and default are set here, and the plugin registers the key with a sanitize
   callback that matches the field type, and a check that the user may edit the post, term or user.
 
-![Adding a definition for a new meta key: the key, the field type and the column in the list table](.wordpress-org/screenshot-02.png)
+![Adding a definition for a new meta key: the key, the field type and the column in the list table](.wordpress-org/screenshot-4.png)
 
 - Fields and columns apply to the chosen post types or taxonomies, or to all of them.
 - A post meta key needs `show_in_rest` to show its field in the block editor. For a new meta key the form has a **Show
@@ -301,7 +301,7 @@ On the **backend** (term meta, user meta and settings), the following field type
 - focalpoint       - A focal point picker for the media of a bound media field
 ```
 
-![A category edit screen: rich text, media with a focal point, a color palette and checkboxes](.wordpress-org/screenshot-05.png)
+![Selection of term, user and setting fields in the classic admin: text, number, color, color palette, date, time, multibox, radio, post picker, list, rich text, media and a focal point.](.wordpress-org/screenshot-1.png)
 
 ### Custom field types
 
@@ -457,7 +457,7 @@ The following field types are supported out of the box:
 - focalpoint       - A focal point picker for a bound media field, or else the post featured image
 ```
 
-![Post fields in the block editor: text, media with a focal point, checkboxes and a color palette](.wordpress-org/screenshot-03.png)
+![Selection of post meta fields in the block editor (in the inspector panel): text, textarea, list, number, color, color palette, date, time, multibox, radio, dropdown, post picker, media and two focal points.](.wordpress-org/screenshot-2.png)
 
 You can use your own post meta field types by hooking into both the PHP `peroks_meta_fields_columns/post/field_types`
 filter **and** the JavaScript `peroksMetaFieldsColumns.editor.RenderField` filter.
@@ -1147,7 +1147,7 @@ You can use fields and columns together on the same meta key, or just one of the
 **Warning:** all column values are displayed transparently, to everyone who can see the list table. Don't add a column
 to a meta key whose value must not be seen.
 
-![Sortable columns in the post list table](.wordpress-org/screenshot-06.png)
+![Sortable columns in the post list table](.wordpress-org/screenshot-5.png)
 
 ### Minimal post meta column example
 
@@ -1377,8 +1377,6 @@ empty or just set `column` to `true`.
 In order to display setting fields, you need a setting **page**. You can use the native `add_submenu_page()` or
 `add_menu_page()` functions for this, or the convenient `Setting_Pages::register_page()` method. The minimal example
 below will create a new admin submenu under "Settings" for a custom settings page.
-
-![A settings page: text, email, password, color, date, time, radio, number and toggle fields](.wordpress-org/screenshot-04.png)
 
 ### Minimal setting page example
 
