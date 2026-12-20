@@ -155,8 +155,7 @@ and you choose:
 - **Searchable:** include the values in the list's search box.
 - **Hidden by default:** off until a user turns it on in Screen options.
 
-Use fields and columns together on the same meta key, or just one of them. WordPress has no list tables for settings, so
-settings can't have columns.
+Use fields and columns together on the same meta key, or just one of them.
 
 **Warning:** all column values are displayed transparently, to everyone who can see the list table. Don't add a column
 to a meta key whose value must not be seen.
