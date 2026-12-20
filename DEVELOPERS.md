@@ -1181,7 +1181,7 @@ For working on the plugin itself.
 Requirements:
 
 - PHP 8.2 or later and [Composer](https://getcomposer.org/) 2
-- Node 24.15 or later (see `.nvmrc`) and npm 11 or later
+- Node 24.15 or 26 (see `.nvmrc`) and npm 11 or 12
 
 ```bash
 composer install

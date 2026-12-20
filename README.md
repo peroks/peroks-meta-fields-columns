@@ -21,7 +21,7 @@ Display **admin fields** and **table columns** for post, term and user meta, bot
 Edit post, term and user meta on admin screens, and see it in columns you can sort and search, whether the meta key is
 new or already registered:
 
-- **No code needed:** It works as soon as it is activated. You set up everything on one screen.
+- **Ready to use:** Activate it, open **Settings > Peroks Meta Fields and Columns**, and add your first field or column.
 - **New meta:** Create your own meta keys in the WordPress admin, with a field, a column or both.
 - **Existing meta:** Select meta keys that core, themes or plugins already register, and display them as fields, columns
   or both.
