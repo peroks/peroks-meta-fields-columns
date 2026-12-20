@@ -11,6 +11,7 @@
 /.wordpress-org
 /CHANGELOG.md
 /CLAUDE.md
+/DEVELOPERS.md
 /README.md
 /bin
 /composer.lock

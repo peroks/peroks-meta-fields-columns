@@ -12,7 +12,7 @@ Display admin fields and table columns for post, term and user meta, both new an
 
 == Description ==
 
-Edit post, term and user meta in fields on admin screens, and see it in columns you can sort and search, whether the meta key is new or already registered:
+Edit post, term and user meta on admin screens, and see it in columns you can sort and search, whether the meta key is new or already registered:
 
 * **New meta:** Create your own meta keys in the WordPress admin, with a field, a column or both.
 * **Existing meta:** Select meta keys that core, themes or plugins already register, and display them as fields, columns or both.
@@ -22,12 +22,12 @@ Edit post, term and user meta in fields on admin screens, and see it in columns 
 
 = Getting started =
 
-Go to **Settings > Peroks Meta Fields and Columns** and use **Add new** to add a field, a column or both to post, term or user meta. A definition either
+Go to **Settings > Peroks Meta Fields and Columns**, the meta definition screen, and use **Add new** to add a field, a column or both to post, term or user meta. A definition either
 
 * **uses a meta key that is already registered**: the field and/or column is added, and the registration keeps its own type, sanitizing and permissions, or
 * **defines a new meta key**: the label, value type and default value are set here, and the plugin registers the key with a sanitize callback that matches the field type, and a check that the user may edit the post, term or user.
 
-Fields and columns apply to the post types or taxonomies you choose, or to all of them. You can move the definitions to another site with the import and export tab.
+Fields and columns apply to the post types or taxonomies you choose. A column can have its own name and position, be sortable and searchable, and be hidden by default. Fields and columns that code defines are listed on the screen too, marked with a lock. You can move the definitions to another site with the import and export tab.
 
 = Where fields and columns appear =
 
@@ -41,7 +41,7 @@ Text, phone, email, URL, password, number, color, color palette, gradient palett
 
 = For developers =
 
-With code, all you need to do is add a `field` or `column` property when **registering** post, term or user meta with the native WordPress functions, or a `field` property when registering a setting. Fields and columns defined in code are listed on the admin screen too, with a lock.
+With code, all you need to do is add a `field` or `column` property when **registering** post, term or user meta with the native WordPress functions, or a `field` property when registering a setting. Fields and columns defined in code are listed on the meta definition screen too, with a lock.
 
 `
 register_post_meta( 'post', 'my_subtitle', [
@@ -60,7 +60,7 @@ You can add your own field types, and change the built-in ones, with PHP and Jav
 
 = Source code =
 
-The uncompressed JavaScript, TypeScript and CSS, the build tools and the full documentation are at [github.com/peroks/peroks-meta-fields-columns](https://github.com/peroks/peroks-meta-fields-columns). Build with `npm ci && npm run build`.
+The uncompressed JavaScript, TypeScript and CSS, the build tools and the full documentation ([DEVELOPERS.md](https://github.com/peroks/peroks-meta-fields-columns/blob/main/DEVELOPERS.md)) are at [github.com/peroks/peroks-meta-fields-columns](https://github.com/peroks/peroks-meta-fields-columns). Build with `npm ci && npm run build`.
 
 == Installation ==
 
@@ -85,6 +85,10 @@ The field and the column are removed. Meta values that are already stored are ke
 
 Yes. Copy the JSON of the definitions or download it as a file on the Import / export tab, and paste it or choose the file on the other site. A definition with problems, such as a meta key that is already defined, is skipped and listed.
 
+= Does it work on multisite? =
+
+Yes. Network activation works, and everything is per site, except user fields: user meta is shared by the whole network.
+
 = Who can manage the definitions? =
 
 Users with the `manage_options` capability. The `peroks_meta_fields_columns/capability` filter changes it.
@@ -95,17 +99,17 @@ No. WordPress treats such keys as protected and hides them.
 
 = Why is my post meta field missing in the block editor? =
 
-The meta key must be registered with `show_in_rest`, and you must be allowed to edit it. For a meta key you define on the admin screen, use the Show in the REST API checkbox. It is on by default for post meta and off for term and user meta.
+The meta key must be registered with `show_in_rest`, and you must be allowed to edit it. For a meta key you define on the meta definition screen, use the Show in the REST API checkbox. It is on by default for post meta and off for term and user meta.
 
 = Does the plugin sanitize values or check permissions? =
 
-A post, term or user meta field is only shown to a user who may edit it, but a column shows its value to everyone who can see the list. For a meta key you define on the admin screen the plugin registers a sanitize callback that matches the field type, and a check that the user may edit the post, term or user. For meta and settings you register in code the rules are yours: register a `sanitize_callback` for every meta key and setting, and an `auth_callback` to restrict who can edit a meta key. A setting page can be saved by users with its `capability`, `manage_options` by default.
+A post, term or user meta field is only shown to a user who may edit it, but a column shows its value to everyone who can see the list. For a meta key you define on the meta definition screen the plugin registers a sanitize callback that matches the field type, and a check that the user may edit the post, term or user. For meta and settings you register in code the rules are yours: register a `sanitize_callback` for every meta key and setting, and an `auth_callback` to restrict who can edit a meta key. A setting page can be saved by users with its `capability`, `manage_options` by default.
 
 == Screenshots ==
 
 1. Selection of term, user and setting fields in the classic admin: text, number, color, color palette, date, time, multibox, radio, post picker, list, rich text, media and a focal point.
 2. Selection of post meta fields in the block editor (in the inspector panel): text, textarea, list, number, color, color palette, date, time, multibox, radio, dropdown, post picker, media and two focal points.
-3. Settings > Peroks Meta Fields and Columns: the fields and columns defined for post, term and user meta.
+3. The meta definition screen: the fields and columns defined for post, term and user meta.
 4. Adding a definition for a new meta key: the key, the field type and the column in the list table.
 5. Sortable columns in the post list table.
 
