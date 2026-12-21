@@ -21,6 +21,13 @@ jobs:
                   tools: composer
                   coverage: none
 
+            - name: Check that the plugin header and the changelog have the same version
+              run: |
+                  header=$(sed -n 's/^ \* Version: *//p' peroks-meta-fields-columns.php)
+                  changelog=$(sed -n 's/^## //p' CHANGELOG.md | head -n 1)
+                  echo "Header: $header, changelog: $changelog"
+                  test "$header" = "$changelog"
+
             - run: composer install --no-interaction --no-progress
             - run: composer lint:check
 

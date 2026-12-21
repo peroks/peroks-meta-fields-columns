@@ -19,7 +19,7 @@
 		"@wordpress/core-data": "~7.51",
 		"@wordpress/data": "~10.51",
 		"@wordpress/date": "~5.51",
-		"@wordpress/dom-ready": "~4.51",
+		"@wordpress/dom-ready": "~4.57",
 		"@wordpress/editor": "~14.51",
 		"@wordpress/element": "~8.3",
 		"@wordpress/eslint-plugin": "~29.0",
@@ -33,6 +33,7 @@
 		"@wordpress/prettier-config": "~5.3",
 		"@wordpress/scripts": "~37.3",
 		"@wordpress/stylelint-config": "~27.3",
+		"@wordpress/theme": "~5.1",
 		"@wordpress/url": "~4.51",
 		"autoprefixer": "~10.7",
 		"clsx": "~2.1",
@@ -42,10 +43,17 @@
 		"postcss": "~8.5",
 		"postcss-import": "~16.1",
 		"postcss-nesting": "~14.0",
+		"postcss-url": "~10.1",
 		"prettier": "~3.10",
 		"react": "~18.3",
 		"react-dom": "~18.3",
 		"typescript": "~6.0"
+	},
+	"overrides": {
+		"react-autosize-textarea": {
+			"react": "$react",
+			"react-dom": "$react-dom"
+		}
 	},
 	"scripts": {
 		"build": "wp-scripts build --webpack-copy-php",
@@ -57,6 +65,11 @@
 		"lint:ts": "tsc --noEmit",
 		"lint-staged": "lint-staged",
 		"package": "npm run build && bin/package.sh"
+	},
+	"allowScripts": {
+		"@parcel/watcher": false,
+		"core-js": false,
+		"core-js-pure": false
 	},
 	"lint-staged": {
 		"*.css": [
