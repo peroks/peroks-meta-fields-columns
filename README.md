@@ -168,7 +168,8 @@ To add columns in code, see [DEVELOPERS.md](DEVELOPERS.md#columns).
 
 Register fields and columns in code, add your own field types, and hook into the plugin. See
 [DEVELOPERS.md](DEVELOPERS.md) for code examples, security callbacks, hooks and filters, setting pages and how to build
-the plugin.
+the plugin. The source code is at
+[github.com/peroks/peroks-meta-fields-columns](https://github.com/peroks/peroks-meta-fields-columns).
 
 ## Changelog
 

@@ -21,6 +21,15 @@ abstract class Base_Fields {
 	const OBJECT_TYPE = '';
 
 	/**
+	 * The filter_input() options of a request value that is a key, i.e. an action or a screen ID: sanitized with
+	 * sanitize_key(), false for an array.
+	 */
+	const KEY_INPUT = [
+		'options' => 'sanitize_key',
+		'flags'   => FILTER_REQUIRE_SCALAR,
+	];
+
+	/**
 	 * An array of registered meta or setting fields.
 	 *
 	 * @var array An associative array of meta or setting key/args.
@@ -87,6 +96,64 @@ abstract class Base_Fields {
 		}
 
 		return false;
+	}
+
+	/**
+	 * Gets the submitted values of the given fields from the posted form, each sanitized by its field type.
+	 *
+	 * Only the fields are read, a field that isn't submitted is left out. A meta key with its own sanitize_callback is
+	 * only checked for valid UTF-8: the callback runs when the value is stored. Each item of an array value, i.e. a
+	 * multibox, is sanitized on its own.
+	 *
+	 * @param array  $fields  The meta fields: key/args.
+	 * @param string $subtype The object subtype, i.e. the taxonomy, or an empty string for none.
+	 *
+	 * @return array The submitted values, keyed by meta key.
+	 */
+	protected static function get_submitted_values( array $fields, string $subtype ): array {
+		$definition = [];
+
+		foreach ( $fields as $key => $args ) {
+			$definition[ $key ] = [
+				'filter'  => FILTER_CALLBACK,
+				'options' => static::get_input_sanitizer( (string) $key, $args, $subtype ),
+			];
+		}
+
+		$values = filter_input_array( INPUT_POST, $definition, false );
+		return is_array( $values ) ? $values : [];
+	}
+
+	/**
+	 * Gets the function that sanitizes a submitted string of a meta field.
+	 *
+	 * @param string $key     The meta key.
+	 * @param array  $args    The meta args.
+	 * @param string $subtype The object subtype, i.e. the taxonomy, or an empty string for none.
+	 *
+	 * @return callable The sanitize function.
+	 */
+	protected static function get_input_sanitizer( string $key, array $args, string $subtype ): callable {
+		$object_type  = static::OBJECT_TYPE;
+		$has_callback = has_filter( "sanitize_{$object_type}_meta_{$key}" );
+		$has_callback = $has_callback || has_filter( "sanitize_{$object_type}_meta_{$key}_for_{$subtype}" );
+
+		if ( $has_callback ) {
+			return 'wp_check_invalid_utf8';
+		}
+
+		// A password is used as typed, like core's user password. Any other value keeps its line breaks and spaces.
+		return match ( Utils::get_field_type( $args ) ) {
+			'color'            => [ Convert::class, 'to_color' ],
+			'color-palette',
+			'gradient-palette' => 'sanitize_html_class',
+			'email'            => 'sanitize_email',
+			'media'            => [ Convert::class, 'to_media' ],
+			'password'         => 'wp_check_invalid_utf8',
+			'richtext'         => current_user_can( 'unfiltered_html' ) ? 'wp_check_invalid_utf8' : 'wp_kses_post',
+			'url'              => 'esc_url_raw',
+			default            => 'sanitize_textarea_field',
+		};
 	}
 
 	/**
