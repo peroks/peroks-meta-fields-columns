@@ -11,14 +11,14 @@
 	],
 	"require": {
 		"php": ">=8.2",
-		"composer/installers": "^2"
+		"composer/installers": "^2.4"
 	},
 	"require-dev": {
-		"dealerdirect/phpcodesniffer-composer-installer": "^1",
-		"ergebnis/composer-normalize": "^2",
-		"phpcompatibility/phpcompatibility-wp": "~2.1",
-		"wp-cli/i18n-command": "~3.1.0",
-		"wp-coding-standards/wpcs": "~3.4"
+		"dealerdirect/phpcodesniffer-composer-installer": "^1.2",
+		"ergebnis/composer-normalize": "^2.59",
+		"phpcompatibility/phpcompatibility-wp": "^2.1",
+		"wp-cli/i18n-command": "^3.1",
+		"wp-coding-standards/wpcs": "^3.4"
 	},
 	"minimum-stability": "stable",
 	"config": {
@@ -33,6 +33,7 @@
 		"sort-packages": true
 	},
 	"scripts": {
+		"post-update-cmd": "@composer normalize",
 		"i18n:pot": [
 			"npm run build",
 			"wp i18n make-pot . languages/peroks-meta-fields-columns.pot --exclude=src,dev,dist --skip-block-json"
