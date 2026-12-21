@@ -20,7 +20,7 @@ class Sanitizers {
 	/**
 	 * Gets the sanitize callback for a field type and a meta type.
 	 *
-	 * The callbacks follow the recommendations of Peroks Meta Fields and Columns, see "Recommended meta/setting args" in its README.
+	 * The callbacks follow the recommendations in DEVELOPERS.md, see "Recommended args per field type".
 	 * Every callback takes the value as its only argument that matters, since core passes three more. Methods of Fields
 	 * and Columns are called in a closure, so that those arguments never reach one that gets another parameter later.
 	 *
@@ -31,19 +31,43 @@ class Sanitizers {
 	 */
 	public static function get_sanitize_callback( string|null $field_type, string $type ): callable {
 		return match ( $field_type ) {
-			'textarea'                      => 'sanitize_textarea_field',
-			'email'                         => 'sanitize_email',
-			'url'                           => fn( $value ) => esc_url_raw( $value ),
-			'color'                         => fn( $value ) => Convert::to_color( $value ),
+			'color'            => fn( $value ) => Convert::to_color( $value ),
 			'color-palette',
-			'gradient-palette'              => fn( $value ) => sanitize_html_class( $value ),
-			'multibox'                      => fn( $value ) => Convert::to_array( $value ),
-			'list'                          => fn( $value ) => Convert::to_list( $value, "\n" ),
-			'richtext'                      => 'wp_kses_post',
-			'media'                         => 'string' === $type ? fn( $value ) => Convert::to_media( $value ) : 'absint',
-			'post-selector', 'post-picker'  => 'absint',
-			default                         => static::get_type_callback( $type ),
+			'gradient-palette' => fn( $value ) => sanitize_html_class( $value ),
+			'email'            => 'sanitize_email',
+			'list'             => fn( $value ) => static::sanitize_items( Convert::to_list( $value, "\n" ) ),
+			'media'            => 'string' === $type ? fn( $value ) => Convert::to_media( $value ) : 'absint',
+			'multibox'         => fn( $value ) => static::sanitize_items( Convert::to_array( $value ) ),
+			'password'         => fn( $value ) => wp_check_invalid_utf8( $value ),
+			'post-picker',
+			'post-selector'    => 'absint',
+			'richtext'         => fn( $value ) => static::sanitize_richtext( $value ),
+			'textarea'         => 'sanitize_textarea_field',
+			'url'              => fn( $value ) => esc_url_raw( $value ),
+			default            => static::get_type_callback( $type ),
 		};
+	}
+
+	/**
+	 * Sanitizes each item of a multibox or list, and drops the items left empty.
+	 *
+	 * @param array $items The items.
+	 *
+	 * @return array The sanitized items.
+	 */
+	protected static function sanitize_items( array $items ): array {
+		return Convert::to_list( array_map( 'sanitize_text_field', $items ) );
+	}
+
+	/**
+	 * Sanitizes rich text like core's post content: users with the unfiltered_html capability can save any HTML.
+	 *
+	 * @param mixed $value The rich text.
+	 *
+	 * @return string The sanitized rich text.
+	 */
+	protected static function sanitize_richtext( mixed $value ): string {
+		return current_user_can( 'unfiltered_html' ) ? wp_check_invalid_utf8( $value ) : wp_kses_post( $value );
 	}
 
 	/**

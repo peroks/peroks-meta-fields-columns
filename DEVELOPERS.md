@@ -221,26 +221,26 @@ so used directly it stores the meta key when a field is cleared.
 
 Recommended `sanitize_callback` per field type, each storing the value the field reads back:
 
-| Field type                        | Meta type | `sanitize_callback`                                      |
-| :-------------------------------- | :-------- | :------------------------------------------------------- |
-| text, tel, radio, dropdown        | `string`  | `'sanitize_text_field'`                                  |
-| password                          | `string`  | `fn( $value ) => wp_check_invalid_utf8( $value )`        |
-| textarea                          | `string`  | `'sanitize_textarea_field'`                              |
-| email                             | `string`  | `'sanitize_email'`                                       |
-| url                               | `string`  | `'esc_url_raw'`                                          |
-| color                             | `string`  | `[ Convert::class, 'to_color' ]`, keeps an alpha channel |
-| color-palette, gradient-palette   | `string`  | `fn( $value ) => sanitize_html_class( $value )`          |
-| number                            | `integer` | `fn( $value ) => Convert::to_type( $value, 'integer' )`  |
-| number                            | `number`  | `fn( $value ) => Convert::to_type( $value, 'number' )`   |
-| checkbox, toggle                  | `boolean` | `'rest_sanitize_boolean'`                                |
-| checkbox, toggle                  | `integer` | `'absint'`, stores `1` or `0`                            |
-| checkbox, toggle                  | `string`  | `'sanitize_text_field'`, stores `'1'` or `''`            |
-| multibox                          | `array`   | `fn( $value ) => Convert::to_array( $value )`            |
-| list                              | `array`   | `fn( $value ) => Convert::to_list( $value, "\n" )`       |
-| post-selector, post-picker, media | `integer` | `'absint'`                                               |
-| media                             | `string`  | `[ Convert::class, 'to_media' ]`                         |
-| date, datetime, time              | `string`  | `'sanitize_text_field'`                                  |
-| focalpoint, richtext              |           | See their own sections below.                            |
+| Field type                        | Meta type | `sanitize_callback`                                                                                        |
+| :-------------------------------- | :-------- | :--------------------------------------------------------------------------------------------------------- |
+| text, tel, radio, dropdown        | `string`  | `'sanitize_text_field'`                                                                                    |
+| password                          | `string`  | `fn( $value ) => wp_check_invalid_utf8( $value )`                                                          |
+| textarea                          | `string`  | `'sanitize_textarea_field'`                                                                                |
+| email                             | `string`  | `'sanitize_email'`                                                                                         |
+| url                               | `string`  | `'esc_url_raw'`                                                                                            |
+| color                             | `string`  | `[ Convert::class, 'to_color' ]`, keeps an alpha channel                                                   |
+| color-palette, gradient-palette   | `string`  | `fn( $value ) => sanitize_html_class( $value )`                                                            |
+| number                            | `integer` | `fn( $value ) => Convert::to_type( $value, 'integer' )`                                                    |
+| number                            | `number`  | `fn( $value ) => Convert::to_type( $value, 'number' )`                                                     |
+| checkbox, toggle                  | `boolean` | `'rest_sanitize_boolean'`                                                                                  |
+| checkbox, toggle                  | `integer` | `'absint'`, stores `1` or `0`                                                                              |
+| checkbox, toggle                  | `string`  | `'sanitize_text_field'`, stores `'1'` or `''`                                                              |
+| multibox                          | `array`   | `fn( $value ) => array_map( 'sanitize_text_field', Convert::to_array( $value ) )`                          |
+| list                              | `array`   | `fn( $value ) => Convert::to_list( array_map( 'sanitize_text_field', Convert::to_list( $value, "\n" ) ) )` |
+| post-selector, post-picker, media | `integer` | `'absint'`                                                                                                 |
+| media                             | `string`  | `[ Convert::class, 'to_media' ]`                                                                           |
+| date, datetime, time              | `string`  | `'sanitize_text_field'`                                                                                    |
+| focalpoint, richtext              |           | See their own sections below.                                                                              |
 
 A cleared number is `null` after the conversion below, which deletes the value, so the registered default applies, and
 it never reaches the `sanitize_callback`. The block editor sends `null` too. A setting stores its registered default
@@ -253,16 +253,18 @@ Term and user screens first read only their fields from the form. When a meta ke
 submitted string is sanitized by its field type, and tags are stripped like core does for its own fields on these
 screens:
 
-| Field type            | Sanitized with                                                  |
-| :-------------------- | :-------------------------------------------------------------- |
-| richtext              | `wp_kses_post()`, unless the user has `unfiltered_html`         |
-| email, url            | `sanitize_email()`, `esc_url_raw()`                             |
-| color, media          | `Convert::to_color()`, `Convert::to_media()`                    |
-| password              | Only checked for valid UTF-8                                    |
-| all other field types | `sanitize_textarea_field()`, which keeps line breaks and spaces |
+| Field type                      | Sanitized with                                                  |
+| :------------------------------ | :-------------------------------------------------------------- |
+| richtext                        | `wp_kses_post()`, unless the user has `unfiltered_html`         |
+| email, url                      | `sanitize_email()`, `esc_url_raw()`                             |
+| color, media                    | `Convert::to_color()`, `Convert::to_media()`                    |
+| color-palette, gradient-palette | `sanitize_html_class()`                                         |
+| password                        | Only checked for valid UTF-8                                    |
+| all other field types           | `sanitize_textarea_field()`, which keeps line breaks and spaces |
 
 A key with a `sanitize_callback` is only checked for valid UTF-8 here: your callback decides. A custom field type that
-submits markup needs one.
+submits markup needs one. A meta key made on the meta definition screen gets a `sanitize_callback` with the same rules,
+except that single-line fields such as text use `sanitize_text_field()`, which also collapses spaces and line breaks.
 
 1. **Conversion (the plugin):** `Convert::to_schema()` changes the submitted value to the shape of the field's schema.
    It doesn't fix invalid content.

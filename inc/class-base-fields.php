@@ -144,13 +144,15 @@ abstract class Base_Fields {
 
 		// A password is used as typed, like core's user password. Any other value keeps its line breaks and spaces.
 		return match ( Utils::get_field_type( $args ) ) {
-			'color'    => [ Convert::class, 'to_color' ],
-			'email'    => 'sanitize_email',
-			'media'    => [ Convert::class, 'to_media' ],
-			'password' => 'wp_check_invalid_utf8',
-			'richtext' => current_user_can( 'unfiltered_html' ) ? 'wp_check_invalid_utf8' : 'wp_kses_post',
-			'url'      => 'esc_url_raw',
-			default    => 'sanitize_textarea_field',
+			'color'            => [ Convert::class, 'to_color' ],
+			'color-palette',
+			'gradient-palette' => 'sanitize_html_class',
+			'email'            => 'sanitize_email',
+			'media'            => [ Convert::class, 'to_media' ],
+			'password'         => 'wp_check_invalid_utf8',
+			'richtext'         => current_user_can( 'unfiltered_html' ) ? 'wp_check_invalid_utf8' : 'wp_kses_post',
+			'url'              => 'esc_url_raw',
+			default            => 'sanitize_textarea_field',
 		};
 	}
 
