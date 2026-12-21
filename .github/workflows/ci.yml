@@ -21,11 +21,13 @@ jobs:
                   tools: composer
                   coverage: none
 
-            - name: Check that the plugin header and the changelog have the same version
+            - name: Check that the plugin header, the readme and the changelog have the same version
               run: |
                   header=$(sed -n 's/^ \* Version: *//p' peroks-meta-fields-columns.php)
+                  stable=$(sed -n 's/^Stable tag: *//p' readme.txt)
                   changelog=$(sed -n 's/^## //p' CHANGELOG.md | head -n 1)
-                  echo "Header: $header, changelog: $changelog"
+                  echo "Header: $header, Stable tag: $stable, changelog: $changelog"
+                  test "$header" = "$stable"
                   test "$header" = "$changelog"
 
             - run: composer install --no-interaction --no-progress
