@@ -60,7 +60,7 @@ You can add your own field types, and change the built-in ones, with PHP and Jav
 
 = Source code =
 
-The uncompressed JavaScript, TypeScript and CSS, the build tools and the full documentation ([DEVELOPERS.md](https://github.com/peroks/peroks-meta-fields-columns/blob/main/DEVELOPERS.md)) are at [github.com/peroks/peroks-meta-fields-columns](https://github.com/peroks/peroks-meta-fields-columns). Build with `npm ci && npm run build`.
+The uncompressed JavaScript, TypeScript and CSS, the build tools and the full documentation ([DEVELOPERS.md](https://github.com/peroks/peroks-meta-fields-columns/blob/main/DEVELOPERS.md)) are at [github.com/peroks/peroks-meta-fields-columns](https://github.com/peroks/peroks-meta-fields-columns). The scripts and styles in `build/` are compiled from [`src/`](https://github.com/peroks/peroks-meta-fields-columns/tree/main/src). Build with `npm ci && npm run build`.
 
 == Installation ==
 
@@ -103,7 +103,7 @@ The meta key must be registered with `show_in_rest`, and you must be allowed to 
 
 = Does the plugin sanitize values or check permissions? =
 
-A post, term or user meta field is only shown to a user who may edit it, but a column shows its value to everyone who can see the list. For a meta key you define on the meta definition screen the plugin registers a sanitize callback that matches the field type, and a check that the user may edit the post, term or user. For meta and settings you register in code the rules are yours: register a `sanitize_callback` for every meta key and setting, and an `auth_callback` to restrict who can edit a meta key. A setting page can be saved by users with its `capability`, `manage_options` by default.
+A post, term or user meta field is only shown to a user who may edit it, but a column shows its value to everyone who can see the list. For a meta key you define on the meta definition screen the plugin registers a sanitize callback that matches the field type, and a check that the user may edit the post, term or user. For meta and settings you register in code the rules are yours: register a `sanitize_callback` for every meta key and setting, and an `auth_callback` to restrict who can edit a meta key. Without a `sanitize_callback`, term and user screens sanitize a value by its field type. A setting page can be saved by users with its `capability`, `manage_options` by default.
 
 == Screenshots ==
 

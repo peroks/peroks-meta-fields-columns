@@ -167,7 +167,8 @@ class User_Fields extends Base_Sections {
 		}
 
 		// The edited user's ID, like user-edit.php: the requested user, else the current user (the own profile).
-		$user_id  = absint( filter_input( INPUT_POST, 'user_id' ) ?: filter_input( INPUT_GET, 'user_id' ) ) ?: get_current_user_id();
+		$posted   = filter_input( INPUT_POST, 'user_id', FILTER_VALIDATE_INT );
+		$user_id  = absint( $posted ?: filter_input( INPUT_GET, 'user_id', FILTER_VALIDATE_INT ) ) ?: get_current_user_id();
 		$is_field = fn( array $args, int|string $key ): bool => static::can_edit_field( (string) $key, $args, $user_id );
 
 		$this->screen  = $screen;
@@ -448,9 +449,8 @@ class User_Fields extends Base_Sections {
 	public function store_values( int $user_id ): void {
 		check_admin_referer( 'update-user_' . $user_id );
 
-		// Get submitted values (the nonce is verified above) and filter to only registered meta keys.
-		$values = filter_input_array( INPUT_POST );
-		$values = is_array( $values ) ? array_intersect_key( $values, $this->fields ) : [];
+		// The submitted values of the fields, the nonce is verified above.
+		$values = static::get_submitted_values( $this->fields, '' );
 
 		// Ensure unchecked checkboxes, toggles and multiboxes are handled.
 		foreach ( $this->fields as $meta_key => $args ) {

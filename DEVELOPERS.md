@@ -182,13 +182,14 @@ default "Settings". `parent_slug` then has no use, and `icon_url` sets the icon.
 
 ## Security and sanitizing
 
-For what you register in code, Peroks Meta Fields and Columns builds the admin UI and adds no sanitizing or permission
-checks of its own, so set the callbacks that decide what a valid value is and who may change it.
+For what you register in code, Peroks Meta Fields and Columns builds the admin UI and adds no permission checks of its
+own, so set the callbacks that decide what a valid value is and who may change it.
 
 ### Security callbacks
 
-- **`sanitize_callback`:** register one for every meta key and setting. The plugin adds none: without it, a submitted
-  value is only converted to its type, and markup is stored as typed.
+- **`sanitize_callback`:** register one for every meta key and setting. Without it, term and user screens sanitize a
+  submitted value by its field type, see [Conversion and sanitizing](#conversion-and-sanitizing), but the block editor
+  and setting pages only convert it to its type, so markup is stored as typed.
 - **`auth_callback`** (post, term and user meta): register one to restrict who can edit a key. WordPress decides with
   `edit_post_meta`, `edit_term_meta` or `edit_user_meta`, which runs it with `$allowed`, the meta key and the object ID.
     - Without a callback, anyone who can edit the post, term or user can edit the key, including users on their own
@@ -220,25 +221,26 @@ so used directly it stores the meta key when a field is cleared.
 
 Recommended `sanitize_callback` per field type, each storing the value the field reads back:
 
-| Field type                           | Meta type | `sanitize_callback`                                      |
-| :----------------------------------- | :-------- | :------------------------------------------------------- |
-| text, tel, password, radio, dropdown | `string`  | `'sanitize_text_field'`                                  |
-| textarea                             | `string`  | `'sanitize_textarea_field'`                              |
-| email                                | `string`  | `'sanitize_email'`                                       |
-| url                                  | `string`  | `'esc_url_raw'`                                          |
-| color                                | `string`  | `[ Convert::class, 'to_color' ]`, keeps an alpha channel |
-| color-palette, gradient-palette      | `string`  | `fn( $value ) => sanitize_html_class( $value )`          |
-| number                               | `integer` | `fn( $value ) => Convert::to_type( $value, 'integer' )`  |
-| number                               | `number`  | `fn( $value ) => Convert::to_type( $value, 'number' )`   |
-| checkbox, toggle                     | `boolean` | `'rest_sanitize_boolean'`                                |
-| checkbox, toggle                     | `integer` | `'absint'`, stores `1` or `0`                            |
-| checkbox, toggle                     | `string`  | `'sanitize_text_field'`, stores `'1'` or `''`            |
-| multibox                             | `array`   | `fn( $value ) => Convert::to_array( $value )`            |
-| list                                 | `array`   | `fn( $value ) => Convert::to_list( $value, "\n" )`       |
-| post-selector, post-picker, media    | `integer` | `'absint'`                                               |
-| media                                | `string`  | `[ Convert::class, 'to_media' ]`                         |
-| date, datetime, time                 | `string`  | `'sanitize_text_field'`                                  |
-| focalpoint, richtext                 |           | See their own sections below.                            |
+| Field type                        | Meta type | `sanitize_callback`                                      |
+| :-------------------------------- | :-------- | :------------------------------------------------------- |
+| text, tel, radio, dropdown        | `string`  | `'sanitize_text_field'`                                  |
+| password                          | `string`  | `fn( $value ) => wp_check_invalid_utf8( $value )`        |
+| textarea                          | `string`  | `'sanitize_textarea_field'`                              |
+| email                             | `string`  | `'sanitize_email'`                                       |
+| url                               | `string`  | `'esc_url_raw'`                                          |
+| color                             | `string`  | `[ Convert::class, 'to_color' ]`, keeps an alpha channel |
+| color-palette, gradient-palette   | `string`  | `fn( $value ) => sanitize_html_class( $value )`          |
+| number                            | `integer` | `fn( $value ) => Convert::to_type( $value, 'integer' )`  |
+| number                            | `number`  | `fn( $value ) => Convert::to_type( $value, 'number' )`   |
+| checkbox, toggle                  | `boolean` | `'rest_sanitize_boolean'`                                |
+| checkbox, toggle                  | `integer` | `'absint'`, stores `1` or `0`                            |
+| checkbox, toggle                  | `string`  | `'sanitize_text_field'`, stores `'1'` or `''`            |
+| multibox                          | `array`   | `fn( $value ) => Convert::to_array( $value )`            |
+| list                              | `array`   | `fn( $value ) => Convert::to_list( $value, "\n" )`       |
+| post-selector, post-picker, media | `integer` | `'absint'`                                               |
+| media                             | `string`  | `[ Convert::class, 'to_media' ]`                         |
+| date, datetime, time              | `string`  | `'sanitize_text_field'`                                  |
+| focalpoint, richtext              |           | See their own sections below.                            |
 
 A cleared number is `null` after the conversion below, which deletes the value, so the registered default applies, and
 it never reaches the `sanitize_callback`. The block editor sends `null` too. A setting stores its registered default
@@ -246,7 +248,21 @@ instead, and the `sanitize_callback` receives that.
 
 ### Conversion and sanitizing
 
-Every save on term, user and setting screens follows the same steps, the way core saves post meta through the REST API:
+Every save on term, user and setting screens follows the same steps, the way core saves post meta through the REST API.
+Term and user screens first read only their fields from the form. When a meta key has no `sanitize_callback`, each
+submitted string is sanitized by its field type, and tags are stripped like core does for its own fields on these
+screens:
+
+| Field type            | Sanitized with                                                  |
+| :-------------------- | :-------------------------------------------------------------- |
+| richtext              | `wp_kses_post()`, unless the user has `unfiltered_html`         |
+| email, url            | `sanitize_email()`, `esc_url_raw()`                             |
+| color, media          | `Convert::to_color()`, `Convert::to_media()`                    |
+| password              | Only checked for valid UTF-8                                    |
+| all other field types | `sanitize_textarea_field()`, which keeps line breaks and spaces |
+
+A key with a `sanitize_callback` is only checked for valid UTF-8 here: your callback decides. A custom field type that
+submits markup needs one.
 
 1. **Conversion (the plugin):** `Convert::to_schema()` changes the submitted value to the shape of the field's schema.
    It doesn't fix invalid content.
@@ -546,9 +562,9 @@ is **not available for post meta** — post content already has the full block e
 **A `sanitize_callback` matters more here than for other field types.** `textarea` and `list` escape the stored value on
 every render, so a missing callback only stores markup for whatever else reads the meta, i.e. your theme. `richtext`
 can't do that: preserving real HTML through re-renders is the point of the field, so whatever is stored is rendered live
-inside the TinyMCE editor. A missing or weak callback is a genuine stored-XSS risk. The pattern above mirrors how
-WordPress core treats `post_content`: users with the `unfiltered_html` capability can save raw HTML, everyone else is
-filtered through `wp_kses_post()`.
+inside the TinyMCE editor. A weak callback is a genuine stored-XSS risk. The pattern above mirrors how WordPress core
+treats `post_content`: users with the `unfiltered_html` capability can save raw HTML, everyone else is filtered through
+`wp_kses_post()`. Without a callback, term and user screens do the same, but setting pages store the value as typed.
 
 The following properties are supported inside the `field` array for `richtext`:
 
@@ -1174,7 +1190,8 @@ register_post_meta( 'my-post-type', 'my_distance', [
 
 ## Development
 
-For working on the plugin itself.
+For working on the plugin itself. The source code is at
+[github.com/peroks/peroks-meta-fields-columns](https://github.com/peroks/peroks-meta-fields-columns).
 
 ### Build
 
