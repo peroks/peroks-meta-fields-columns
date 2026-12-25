@@ -21,15 +21,6 @@ abstract class Base_Fields {
 	const OBJECT_TYPE = '';
 
 	/**
-	 * The filter_input() options of a request value that is a key, i.e. an action or a screen ID: sanitized with
-	 * sanitize_key(), false for an array.
-	 */
-	const KEY_INPUT = [
-		'options' => 'sanitize_key',
-		'flags'   => FILTER_REQUIRE_SCALAR,
-	];
-
-	/**
 	 * An array of registered meta or setting fields.
 	 *
 	 * @var array An associative array of meta or setting key/args.
@@ -99,7 +90,7 @@ abstract class Base_Fields {
 	}
 
 	/**
-	 * Gets the submitted values of the given fields from the posted form, each sanitized by its field type.
+	 * Reads the submitted values of the given fields from the posted form and sanitizes each by its field type.
 	 *
 	 * Only the fields are read, a field that isn't submitted is left out. A meta key with its own sanitize_callback is
 	 * only checked for valid UTF-8: the callback runs when the value is stored. Each item of an array value, i.e. a
@@ -108,20 +99,23 @@ abstract class Base_Fields {
 	 * @param array  $fields  The meta fields: key/args.
 	 * @param string $subtype The object subtype, i.e. the taxonomy, or an empty string for none.
 	 *
-	 * @return array The submitted values, keyed by meta key.
+	 * @return array The sanitized submitted values, keyed by meta key.
 	 */
-	protected static function get_submitted_values( array $fields, string $subtype ): array {
-		$definition = [];
+	protected static function sanitize_submitted_values( array $fields, string $subtype ): array {
+		$values = [];
 
 		foreach ( $fields as $key => $args ) {
-			$definition[ $key ] = [
-				'filter'  => FILTER_CALLBACK,
+			// The value is sanitized by the callback of its field type, a field that isn't submitted is left out.
+			$value = filter_input( INPUT_POST, (string) $key, FILTER_CALLBACK, [
 				'options' => static::get_input_sanitizer( (string) $key, $args, $subtype ),
-			];
+			] );
+
+			if ( isset( $value ) ) {
+				$values[ $key ] = $value;
+			}
 		}
 
-		$values = filter_input_array( INPUT_POST, $definition, false );
-		return is_array( $values ) ? $values : [];
+		return $values;
 	}
 
 	/**
@@ -138,11 +132,14 @@ abstract class Base_Fields {
 		$has_callback = has_filter( "sanitize_{$object_type}_meta_{$key}" );
 		$has_callback = $has_callback || has_filter( "sanitize_{$object_type}_meta_{$key}_for_{$subtype}" );
 
+		// The meta key has its own sanitize_callback, which core runs when the value is stored (sanitize_meta()).
 		if ( $has_callback ) {
 			return 'wp_check_invalid_utf8';
 		}
 
-		// A password is used as typed, like core's user password. Any other value keeps its line breaks and spaces.
+		// Every field type has a sanitizer. A password is used as typed, like core's user password. Rich text is
+		// filtered with wp_kses_post() unless the user has the unfiltered_html capability, as for post content. Any
+		// other value keeps its line breaks and spaces.
 		return match ( Utils::get_field_type( $args ) ) {
 			'color'            => [ Convert::class, 'to_color' ],
 			'color-palette',

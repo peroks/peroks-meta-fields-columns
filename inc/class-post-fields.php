@@ -57,12 +57,17 @@ class Post_Fields extends Base_Sections {
 	 * Core doesn't set a screen in this AJAX request, which renders the post's list table row and needs the columns.
 	 */
 	public function set_ajax_screen(): void {
-		$action = filter_input( INPUT_POST, 'action', FILTER_CALLBACK, static::KEY_INPUT );
-
-		if ( wp_doing_ajax() && 'inline-save' === $action ) {
+		if ( wp_doing_ajax() ) {
 			// The screen ID the request's list table uses, see wp_ajax_inline_save().
-			$screen = (string) filter_input( INPUT_POST, 'screen', FILTER_CALLBACK, static::KEY_INPUT );
-			WP_Screen::get( $screen )->set_current_screen();
+			// sanitize_key() sanitizes the values on its own. The filter_input() filter is only for static checks.
+			$screen = match ( sanitize_key( (string) filter_input( INPUT_POST, 'action', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) ) ) {
+				'inline-save' => sanitize_key( (string) filter_input( INPUT_POST, 'screen', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) ),
+				default       => '',
+			};
+
+			if ( $screen ) {
+				WP_Screen::get( $screen )->set_current_screen();
+			}
 		}
 	}
 

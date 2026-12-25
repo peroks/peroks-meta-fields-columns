@@ -679,7 +679,7 @@ class Render {
 				'type'    => 'checkbox',
 				'name'    => $key . '[]',
 				'value'   => $option['value'],
-				// phpcs:ignore WordPress.PHP.StrictInArray.MissingTrueStrict
+				// phpcs:ignore WordPress.PHP.StrictInArray.MissingTrueStrict -- Values may differ in type, i.e. 1 and '1'.
 				'checked' => in_array( $option['value'], $field_value ),
 			];
 			return sprintf( '<p><label><input %s>%s</label></p>',
@@ -746,7 +746,7 @@ class Render {
 				'type'    => 'radio',
 				'name'    => $key,
 				'value'   => $option['value'],
-				// phpcs:ignore Universal.Operators.StrictComparisons.LooseEqual
+				// phpcs:ignore Universal.Operators.StrictComparisons.LooseEqual -- Values may differ in type, i.e. 1 and '1'.
 				'checked' => $option['value'] == $field_value,
 			];
 			return sprintf( '<p><label><input %s>%s</label></p>',
@@ -793,7 +793,7 @@ class Render {
 		$items = array_map( function ( array $option ) use ( $field_value ): string {
 			$attrs = [
 				'value'    => $option['value'],
-				// phpcs:ignore Universal.Operators.StrictComparisons.LooseEqual
+				// phpcs:ignore Universal.Operators.StrictComparisons.LooseEqual -- Values may differ in type, i.e. 1 and '1'.
 				'selected' => $option['value'] == $field_value,
 			];
 			return sprintf( '<option %s>%s</option>',

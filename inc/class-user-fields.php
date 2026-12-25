@@ -166,7 +166,9 @@ class User_Fields extends Base_Sections {
 			return;
 		}
 
-		// The edited user's ID, like user-edit.php: the requested user, else the current user (the own profile).
+		// The edited user's ID, like user-edit.php: the requested user, else the current user (the own profile). The ID is
+		// validated as an integer and only used to check which fields the user may edit, see can_edit_field(). Saving
+		// verifies a nonce.
 		$posted   = filter_input( INPUT_POST, 'user_id', FILTER_VALIDATE_INT );
 		$user_id  = absint( $posted ?: filter_input( INPUT_GET, 'user_id', FILTER_VALIDATE_INT ) ) ?: get_current_user_id();
 		$is_field = fn( array $args, int|string $key ): bool => static::can_edit_field( (string) $key, $args, $user_id );
@@ -362,7 +364,7 @@ class User_Fields extends Base_Sections {
 				$meta_queries[] = $meta_query;
 			}
 
-			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Sorting by a meta column needs a meta query, there is no other way.
 			$query_args['meta_query'] = $meta_queries;
 			return $query_args;
 		}, 50 );
@@ -447,10 +449,11 @@ class User_Fields extends Base_Sections {
 	 * @param int $user_id The user ID.
 	 */
 	public function store_values( int $user_id ): void {
+		// Verifies the nonce of core's profile form.
 		check_admin_referer( 'update-user_' . $user_id );
 
-		// The submitted values of the fields, the nonce is verified above.
-		$values = static::get_submitted_values( $this->fields, '' );
+		// The sanitized submitted values of the fields, the nonce is verified above.
+		$values = static::sanitize_submitted_values( $this->fields, '' );
 
 		// Ensure unchecked checkboxes, toggles and multiboxes are handled.
 		foreach ( $this->fields as $meta_key => $args ) {
