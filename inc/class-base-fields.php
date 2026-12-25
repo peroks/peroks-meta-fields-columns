@@ -21,15 +21,6 @@ abstract class Base_Fields {
 	const OBJECT_TYPE = '';
 
 	/**
-	 * The filter_input() options of a request value that is a key, i.e. an action or a screen ID: sanitized with
-	 * sanitize_key(), false for an array.
-	 */
-	const KEY_INPUT = [
-		'options' => 'sanitize_key',
-		'flags'   => FILTER_REQUIRE_SCALAR,
-	];
-
-	/**
 	 * An array of registered meta or setting fields.
 	 *
 	 * @var array An associative array of meta or setting key/args.
@@ -99,7 +90,7 @@ abstract class Base_Fields {
 	}
 
 	/**
-	 * Gets the submitted values of the given fields from the posted form, each sanitized by its field type.
+	 * Reads the submitted values of the given fields from the posted form and sanitizes each by its field type.
 	 *
 	 * Only the fields are read, a field that isn't submitted is left out. A meta key with its own sanitize_callback is
 	 * only checked for valid UTF-8: the callback runs when the value is stored. Each item of an array value, i.e. a
@@ -108,9 +99,9 @@ abstract class Base_Fields {
 	 * @param array  $fields  The meta fields: key/args.
 	 * @param string $subtype The object subtype, i.e. the taxonomy, or an empty string for none.
 	 *
-	 * @return array The submitted values, keyed by meta key.
+	 * @return array The sanitized submitted values, keyed by meta key.
 	 */
-	protected static function get_submitted_values( array $fields, string $subtype ): array {
+	protected static function sanitize_submitted_values( array $fields, string $subtype ): array {
 		$definition = [];
 
 		foreach ( $fields as $key => $args ) {

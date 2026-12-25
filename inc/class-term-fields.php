@@ -239,11 +239,11 @@ class Term_Fields extends Base_Sections {
 	 */
 	public function set_ajax_screen(): void {
 		if ( wp_doing_ajax() ) {
-			// The screen ID the request's list table uses, see wp_ajax_add_tag() and wp_ajax_inline_save_tax().
-			$action = filter_input( INPUT_POST, 'action', FILTER_CALLBACK, static::KEY_INPUT );
-			$screen = match ( $action ) {
-				'add-tag'         => filter_input( INPUT_POST, 'screen', FILTER_CALLBACK, static::KEY_INPUT ),
-				'inline-save-tax' => 'edit-' . filter_input( INPUT_POST, 'taxonomy', FILTER_CALLBACK, static::KEY_INPUT ),
+			// The screen ID of the rendered list table, see wp_ajax_add_tag() and wp_ajax_inline_save_tax().
+			// sanitize_key() sanitizes the values on its own. A filter_input() filter has no sanitizing effect here.
+			$screen = match ( sanitize_key( (string) filter_input( INPUT_POST, 'action' ) ) ) {
+				'add-tag'         => sanitize_key( (string) filter_input( INPUT_POST, 'screen' ) ),
+				'inline-save-tax' => sanitize_key( 'edit-' . filter_input( INPUT_POST, 'taxonomy' ) ),
 				default           => '',
 			};
 
@@ -565,8 +565,8 @@ class Term_Fields extends Base_Sections {
 		$is_field = fn( array $args, int|string $key ): bool => static::can_edit_field( (string) $key, $args, $term_id );
 		$fields   = array_filter( $this->fields, $is_field, ARRAY_FILTER_USE_BOTH );
 
-		// The submitted values of the fields above. The hooks that call this verify the nonce, see init_fields().
-		$values = static::get_submitted_values( $fields, $this->screen->taxonomy );
+		// The sanitized values of the fields above. The hooks that call this verify the nonce, see init_fields().
+		$values = static::sanitize_submitted_values( $fields, $this->screen->taxonomy );
 
 		// Ensure unchecked checkboxes, toggles and multiboxes are handled.
 		foreach ( $fields as $meta_key => $args ) {

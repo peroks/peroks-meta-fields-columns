@@ -449,8 +449,8 @@ class User_Fields extends Base_Sections {
 	public function store_values( int $user_id ): void {
 		check_admin_referer( 'update-user_' . $user_id );
 
-		// The submitted values of the fields, the nonce is verified above.
-		$values = static::get_submitted_values( $this->fields, '' );
+		// The sanitized submitted values of the fields, the nonce is verified above.
+		$values = static::sanitize_submitted_values( $this->fields, '' );
 
 		// Ensure unchecked checkboxes, toggles and multiboxes are handled.
 		foreach ( $this->fields as $meta_key => $args ) {
