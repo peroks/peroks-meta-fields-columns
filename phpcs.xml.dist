@@ -32,4 +32,8 @@
 	</rule>
 
 	<rule ref="PHPCompatibilityWP" />
+
+	<!-- The plugin directory review flags what these find, i.e. filter_input() without a sanitizing filter. -->
+	<rule ref="WordPressVIPMinimum.Security" />
+	<rule ref="WordPressVIPMinimum.Functions.StripTags" />
 </ruleset>
