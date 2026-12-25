@@ -274,7 +274,8 @@ class Term_Fields extends Base_Sections {
 			return;
 		}
 
-		// The edited term's ID, from the term edit page and its save. The add term form has none yet.
+		// The edited term's ID, from the term edit page and its save. The add term form has none yet. The ID is validated
+		// as an integer and only used to check which fields the user may edit, see can_edit_field(). Saving verifies a nonce.
 		$posted   = filter_input( INPUT_POST, 'tag_ID', FILTER_VALIDATE_INT );
 		$term_id  = absint( $posted ?: filter_input( INPUT_GET, 'tag_ID', FILTER_VALIDATE_INT ) );
 		$is_field = fn( array $args, int|string $key ): bool => static::can_edit_field( (string) $key, $args, $term_id );
@@ -329,6 +330,7 @@ class Term_Fields extends Base_Sections {
 			// stored when it's the form's: the added term, or the edited term's ID. A quick edit has neither.
 			add_action( "created_{$this->screen->taxonomy}", function ( int $term_id, int $tt_id, array $args ): void {
 				if ( isset( $args['action'] ) && 'add-tag' === $args['action'] ) {
+					// Verifies the nonce of core's Add New Term form.
 					check_admin_referer( 'add-tag', '_wpnonce_add-tag' );
 					$this->store_values( $term_id );
 				}
@@ -336,6 +338,7 @@ class Term_Fields extends Base_Sections {
 
 			add_action( "edited_{$this->screen->taxonomy}", function ( int $term_id, int $tt_id, array $args ): void {
 				if ( isset( $args['tag_ID'] ) && absint( $args['tag_ID'] ) === $term_id ) {
+					// Verifies the nonce of core's Edit Term form.
 					check_admin_referer( 'update-tag_' . $term_id );
 					$this->store_values( $term_id );
 				}
@@ -495,7 +498,7 @@ class Term_Fields extends Base_Sections {
 				$meta_queries[] = $meta_query;
 			}
 
-			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Sorting by a meta column needs a meta query, there is no other way.
 			$query_args['meta_query'] = $meta_queries;
 			$query->query_vars        = $query_args;
 		}, 50 );

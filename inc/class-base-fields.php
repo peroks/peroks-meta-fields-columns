@@ -102,17 +102,20 @@ abstract class Base_Fields {
 	 * @return array The sanitized submitted values, keyed by meta key.
 	 */
 	protected static function sanitize_submitted_values( array $fields, string $subtype ): array {
-		$definition = [];
+		$values = [];
 
 		foreach ( $fields as $key => $args ) {
-			$definition[ $key ] = [
-				'filter'  => FILTER_CALLBACK,
+			// The value is sanitized by the callback of its field type, a field that isn't submitted is left out.
+			$value = filter_input( INPUT_POST, (string) $key, FILTER_CALLBACK, [
 				'options' => static::get_input_sanitizer( (string) $key, $args, $subtype ),
-			];
+			] );
+
+			if ( isset( $value ) ) {
+				$values[ $key ] = $value;
+			}
 		}
 
-		$values = filter_input_array( INPUT_POST, $definition, false );
-		return is_array( $values ) ? $values : [];
+		return $values;
 	}
 
 	/**
@@ -129,11 +132,14 @@ abstract class Base_Fields {
 		$has_callback = has_filter( "sanitize_{$object_type}_meta_{$key}" );
 		$has_callback = $has_callback || has_filter( "sanitize_{$object_type}_meta_{$key}_for_{$subtype}" );
 
+		// The meta key has its own sanitize_callback, which core runs when the value is stored (sanitize_meta()).
 		if ( $has_callback ) {
 			return 'wp_check_invalid_utf8';
 		}
 
-		// A password is used as typed, like core's user password. Any other value keeps its line breaks and spaces.
+		// Every field type has a sanitizer. A password is used as typed, like core's user password. Rich text is
+		// filtered with wp_kses_post() unless the user has the unfiltered_html capability, as for post content. Any
+		// other value keeps its line breaks and spaces.
 		return match ( Utils::get_field_type( $args ) ) {
 			'color'            => [ Convert::class, 'to_color' ],
 			'color-palette',
