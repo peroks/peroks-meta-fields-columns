@@ -239,11 +239,11 @@ class Term_Fields extends Base_Sections {
 	 */
 	public function set_ajax_screen(): void {
 		if ( wp_doing_ajax() ) {
-			// The screen ID of the rendered list table, see wp_ajax_add_tag() and wp_ajax_inline_save_tax().
-			// sanitize_key() sanitizes the values on its own. A filter_input() filter has no sanitizing effect here.
-			$screen = match ( sanitize_key( (string) filter_input( INPUT_POST, 'action' ) ) ) {
-				'add-tag'         => sanitize_key( (string) filter_input( INPUT_POST, 'screen' ) ),
-				'inline-save-tax' => sanitize_key( 'edit-' . filter_input( INPUT_POST, 'taxonomy' ) ),
+			// The screen ID the request's list table uses, see wp_ajax_add_tag() and wp_ajax_inline_save_tax().
+			// sanitize_key() sanitizes the values on its own. The filter_input() filter is only for static checks.
+			$screen = match ( sanitize_key( (string) filter_input( INPUT_POST, 'action', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) ) ) {
+				'add-tag'         => sanitize_key( (string) filter_input( INPUT_POST, 'screen', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) ),
+				'inline-save-tax' => sanitize_key( 'edit-' . filter_input( INPUT_POST, 'taxonomy', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) ),
 				default           => '',
 			};
 
