@@ -8,14 +8,16 @@
 	<config name="testVersion" value="8.2-" />
 	<config name="minimum_wp_version" value="6.9" />
 
+	<rule ref="PHPCompatibilityWP" />
 
-	<rule ref="WordPress-Extra">
+	<rule ref="WordPress">
 		<exclude name="Generic.CodeAnalysis.UnusedFunctionParameter" />
 		<exclude name="PEAR.Functions.FunctionCallSignature" />
+		<exclude name="Squiz.Commenting.VariableComment.MissingVar" />
 		<exclude name="Universal.Arrays.DisallowShortArraySyntax" />
 		<exclude name="Universal.Operators.DisallowShortTernary" />
-		<exclude name="WordPress.NamingConventions.ValidHookName" />
 		<exclude name="Universal.Operators.DisallowStandalonePostIncrementDecrement" />
+		<exclude name="WordPress.NamingConventions.ValidHookName" />
 	</rule>
 
 	<!-- The main file is named like the plugin folder, as the plugin directory expects. -->
@@ -31,9 +33,8 @@
 		</properties>
 	</rule>
 
-	<rule ref="PHPCompatibilityWP" />
-
-	<!-- The plugin directory review flags what these find, i.e. filter_input() without a sanitizing filter. -->
-	<rule ref="WordPressVIPMinimum.Security" />
-	<rule ref="WordPressVIPMinimum.Functions.StripTags" />
+	<!-- The plugin directory review flags what its security sniffs find, i.e. filter_input() without a sanitizing filter. -->
+	<rule ref="WordPressVIPMinimum">
+		<exclude name="WordPressVIPMinimum.Files.IncludingFile.UsingVariable" />
+	</rule>
 </ruleset>
