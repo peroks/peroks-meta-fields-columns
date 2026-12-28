@@ -166,15 +166,10 @@ class User_Fields extends Base_Sections {
 			return;
 		}
 
-		// The edited user's ID, like user-edit.php: the requested user, else the current user (the own profile). The ID is
-		// validated as an integer and only used to check which fields the user may edit, see can_edit_field(). Saving
-		// verifies a nonce.
-		$posted   = filter_input( INPUT_POST, 'user_id', FILTER_VALIDATE_INT );
-		$user_id  = absint( $posted ?: filter_input( INPUT_GET, 'user_id', FILTER_VALIDATE_INT ) ) ?: get_current_user_id();
-		$is_field = fn( array $args, int|string $key ): bool => static::can_edit_field( (string) $key, $args, $user_id );
-
+		// All meta with a field. Which of them the current user can edit is checked where core provides
+		// the user's ID: when the form is rendered and when its values are stored.
 		$this->screen  = $screen;
-		$this->fields  = array_filter( $meta_keys, $is_field, ARRAY_FILTER_USE_BOTH );
+		$this->fields  = array_filter( $meta_keys, [ static::class, 'has_field_type' ] );
 		$this->columns = array_filter( $meta_keys, [ Utils::class, 'has_column' ] );
 
 		// Sort fields by priority.
@@ -205,6 +200,10 @@ class User_Fields extends Base_Sections {
 		if ( 'profile' === $this->screen->base && current_user_can( 'read' ) ) {
 			foreach ( static::group_by_section( $this->fields ) as $section_key => $section_args ) {
 				add_action( 'show_user_profile', function ( WP_User $user ) use ( $section_key, $section_args ): void {
+					// The section's fields the current user can edit on the user that core displays.
+					$fields                 = static::resolve_bindings( $this->get_editable_fields( $user->ID ) );
+					$section_args['fields'] = array_intersect_key( $fields, $section_args['fields'] );
+
 					// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped where the markup is built, see Render.
 					echo static::render_section_fields( (string) $section_key, $section_args, $user->ID );
 				}, $section_args['priority'] ?? 10 );
@@ -218,6 +217,10 @@ class User_Fields extends Base_Sections {
 		if ( 'user-edit' === $this->screen->base && current_user_can( 'edit_users' ) ) {
 			foreach ( static::group_by_section( $this->fields ) as $section_key => $section_args ) {
 				add_action( 'edit_user_profile', function ( WP_User $user ) use ( $section_key, $section_args ): void {
+					// The section's fields the current user can edit on the user that core displays.
+					$fields                 = static::resolve_bindings( $this->get_editable_fields( $user->ID ) );
+					$section_args['fields'] = array_intersect_key( $fields, $section_args['fields'] );
+
 					// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped where the markup is built, see Render.
 					echo static::render_section_fields( (string) $section_key, $section_args, $user->ID );
 				}, $section_args['priority'] ?? 10 );
@@ -385,6 +388,7 @@ class User_Fields extends Base_Sections {
 		$keys = join( ', ', array_fill( 0, count( $meta_keys ), '%s' ) );
 		$sql  = join( ' ', [
 			"EXISTS ( SELECT 1 FROM {$wpdb->usermeta} AS peroks_meta_fields_columns_search",
+			// phpcs:ignore WordPressVIPMinimum.Variables.RestrictedVariables.user_meta__wpdb__users -- The users list table's own query.
 			"WHERE peroks_meta_fields_columns_search.user_id = {$wpdb->users}.ID",
 			"AND peroks_meta_fields_columns_search.meta_key IN ( {$keys} )",
 			'AND peroks_meta_fields_columns_search.meta_value LIKE %s )',
@@ -449,22 +453,13 @@ class User_Fields extends Base_Sections {
 	 * @param int $user_id The user ID.
 	 */
 	public function store_values( int $user_id ): void {
-		// Verifies the nonce of core's profile form.
-		check_admin_referer( 'update-user_' . $user_id );
-
-		// The sanitized submitted values of the fields, the nonce is verified above.
-		$values = static::sanitize_submitted_values( $this->fields, '' );
-
-		// Ensure unchecked checkboxes, toggles and multiboxes are handled.
-		foreach ( $this->fields as $meta_key => $args ) {
-			$field_type = Utils::get_field_type( $args );
-
-			if ( in_array( $field_type, [ 'checkbox', 'toggle' ], true ) && empty( $values[ $meta_key ] ) ) {
-				$values[ $meta_key ] = false;
-			} elseif ( 'multibox' === $field_type && empty( $values[ $meta_key ] ) ) {
-				$values[ $meta_key ] = [];
-			}
+		// Capability: nothing is stored unless the current user can edit the user.
+		if ( ! current_user_can( 'edit_user', $user_id ) ) {
+			return;
 		}
+
+		// The sanitized submitted values of the fields the current user can edit. Verifies the nonce of core's profile form.
+		$values = $this->read_submitted_values( $user_id, '', 'update-user_' . $user_id );
 
 		foreach ( $values as $meta_key => $value ) {
 			$args    = $this->fields[ $meta_key ];

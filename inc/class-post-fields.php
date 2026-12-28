@@ -58,7 +58,8 @@ class Post_Fields extends Base_Sections {
 	 */
 	public function set_ajax_screen(): void {
 		if ( wp_doing_ajax() ) {
-			// The screen ID the request's list table uses, see wp_ajax_inline_save().
+			// We don't store anything here, just getting the screen base. Core verifies the nonce and capability.
+			// If either check fails, core terminates the request with an error before anything is stored.
 			// sanitize_key() sanitizes the values on its own. The filter_input() filter is only for static checks.
 			$screen = match ( sanitize_key( (string) filter_input( INPUT_POST, 'action', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) ) ) {
 				'inline-save' => sanitize_key( (string) filter_input( INPUT_POST, 'screen', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) ),
@@ -205,7 +206,7 @@ class Post_Fields extends Base_Sections {
 	 *
 	 * @return bool True if the meta is a field the user can edit, false otherwise.
 	 */
-	protected static function can_edit_field( string $key, array $args, int $object_id = 0 ): bool {
+	protected function can_edit_field( string $key, array $args, int $object_id = 0 ): bool {
 		return ! empty( $args['show_in_rest'] ) && parent::can_edit_field( $key, $args, $object_id );
 	}
 
@@ -230,7 +231,7 @@ class Post_Fields extends Base_Sections {
 		}
 
 		// A new post has no ID at this point: init_fields() checks the capability on the edited post.
-		$is_field = fn( array $args, int|string $key ): bool => static::can_edit_field( (string) $key, $args );
+		$is_field = fn( array $args, int|string $key ): bool => $this->can_edit_field( (string) $key, $args );
 
 		$this->screen  = $screen;
 		$this->fields  = array_filter( $meta_keys, $is_field, ARRAY_FILTER_USE_BOTH );
@@ -270,9 +271,8 @@ class Post_Fields extends Base_Sections {
 
 			// Work on a local copy to avoid mutating shared singleton state, with the fields the user can edit
 			// in this post. The bindings are resolved for what is left.
-			$post_id  = (int) get_the_ID();
-			$is_field = fn( array $args, int|string $key ): bool => static::can_edit_field( (string) $key, $args, $post_id );
-			$fields   = static::resolve_bindings( array_filter( $this->fields, $is_field, ARRAY_FILTER_USE_BOTH ) );
+			$post_id = absint( get_the_ID() );
+			$fields  = static::resolve_bindings( $this->get_editable_fields( $post_id ) );
 
 			// Normalize each field's args for the client: filter allowed keys, rename attributes, resolve options.
 			array_walk( $fields, function ( &$args, int|string $meta_key ) use ( $allowed_keys ) {

@@ -80,9 +80,9 @@ abstract class Base_Fields {
 	 *
 	 * @return bool True if the meta is a field the user can edit, false otherwise.
 	 */
-	protected static function can_edit_field( string $key, array $args, int $object_id = 0 ): bool {
+	protected function can_edit_field( string $key, array $args, int $object_id = 0 ): bool {
 		if ( static::has_field_type( $args ) ) {
-			// Without an object (the add term form) there is nothing to check the capability against.
+			// Without an object ID, as in Post_Fields::init(), there is nothing to check the capability against.
 			return empty( $object_id ) || current_user_can( 'edit_' . static::OBJECT_TYPE . '_meta', $object_id, $key );
 		}
 
@@ -90,67 +90,94 @@ abstract class Base_Fields {
 	}
 
 	/**
-	 * Reads the submitted values of the given fields from the posted form and sanitizes each by its field type.
+	 * Gets the fields the current user can edit on an object.
 	 *
-	 * Only the fields are read, a field that isn't submitted is left out. A meta key with its own sanitize_callback is
-	 * only checked for valid UTF-8: the callback runs when the value is stored. Each item of an array value, i.e. a
-	 * multibox, is sanitized on its own.
+	 * @param int $object_id The ID of the post, term or user being edited, or 0 if it has none yet.
 	 *
-	 * @param array  $fields  The meta fields: key/args.
-	 * @param string $subtype The object subtype, i.e. the taxonomy, or an empty string for none.
-	 *
-	 * @return array The sanitized submitted values, keyed by meta key.
+	 * @return array The editable fields.
 	 */
-	protected static function sanitize_submitted_values( array $fields, string $subtype ): array {
-		$values = [];
-
-		foreach ( $fields as $key => $args ) {
-			// The value is sanitized by the callback of its field type, a field that isn't submitted is left out.
-			$value = filter_input( INPUT_POST, (string) $key, FILTER_CALLBACK, [
-				'options' => static::get_input_sanitizer( (string) $key, $args, $subtype ),
-			] );
-
-			if ( isset( $value ) ) {
-				$values[ $key ] = $value;
-			}
-		}
-
-		return $values;
+	protected function get_editable_fields( int $object_id ): array {
+		$is_field = fn( array $args, int|string $key ): bool => $this->can_edit_field( (string) $key, $args, $object_id );
+		return array_filter( $this->fields, $is_field, ARRAY_FILTER_USE_BOTH );
 	}
 
 	/**
-	 * Gets the function that sanitizes a submitted string of a meta field.
+	 * Verifies the nonce and reads the submitted values of the fields, nothing is stored.
 	 *
-	 * @param string $key     The meta key.
-	 * @param array  $args    The meta args.
-	 * @param string $subtype The object subtype, i.e. the taxonomy, or an empty string for none.
+	 * The capability to edit the user or term has already been checked when this function is called, see
+	 * Term_Fields::store_values() and User_Fields::store_values(). Here, the nonce of core's form is verified before
+	 * anything is read, and only the fields whose meta key the current user can edit are read.
 	 *
-	 * @return callable The sanitize function.
+	 * An unticked checkbox, toggle or multibox isn't submitted, and is false or empty. Any other field that isn't
+	 * submitted is left out. Each item of an array value, i.e. a multibox, is sanitized on its own.
+	 *
+	 * @param int    $object_id    The ID of the user or term being saved.
+	 * @param string $subtype      The object subtype, i.e. the taxonomy, or an empty string for none.
+	 * @param string $nonce_action The nonce action of core's form.
+	 * @param string $nonce_name   The request name of the nonce.
+	 *
+	 * @return array The sanitized values, keyed by meta key.
 	 */
-	protected static function get_input_sanitizer( string $key, array $args, string $subtype ): callable {
-		$object_type  = static::OBJECT_TYPE;
-		$has_callback = has_filter( "sanitize_{$object_type}_meta_{$key}" );
-		$has_callback = $has_callback || has_filter( "sanitize_{$object_type}_meta_{$key}_for_{$subtype}" );
+	protected function read_submitted_values( int $object_id, string $subtype, string $nonce_action, string $nonce_name = '_wpnonce' ): array {
+		// Capability: we only read and sanitize values here, nothing is stored. The capability has already been checked
+		// before this function is called in Term_Fields::store_values() and User_Fields::store_values().
+		// Nonce: terminates the request unless it carries the nonce of core's form.
+		check_admin_referer( $nonce_action, $nonce_name );
 
-		// The meta key has its own sanitize_callback, which core runs when the value is stored (sanitize_meta()).
-		if ( $has_callback ) {
-			return 'wp_check_invalid_utf8';
+		$object_type = static::OBJECT_TYPE;
+		$fields      = $this->get_editable_fields( $object_id );
+		$values      = [];
+
+		foreach ( $fields as $key => $args ) {
+			$field_type = Utils::get_field_type( $args );
+
+			// An unticked checkbox or toggle isn't submitted.
+			if ( in_array( $field_type, [ 'checkbox', 'toggle' ], true ) && empty( $_POST[ $key ] ) ) {
+				$values[ $key ] = false;
+				continue;
+			}
+
+			// A multibox with nothing ticked isn't submitted either.
+			if ( 'multibox' === $field_type && empty( $_POST[ $key ] ) ) {
+				$values[ $key ] = [];
+				continue;
+			}
+
+			// Any other field that isn't submitted is left out.
+			if ( ! isset( $_POST[ $key ] ) ) {
+				continue;
+			}
+
+			$has_callback  = has_filter( "sanitize_{$object_type}_meta_{$key}" );
+			$has_callback  = $has_callback || has_filter( "sanitize_{$object_type}_meta_{$key}_for_{$subtype}" );
+			$is_unfiltered = 'richtext' === $field_type && current_user_can( 'unfiltered_html' );
+
+			// Some values are preserved and only checked for valid UTF-8. A meta key with its own sanitize_callback is
+			// sanitized by core when it is stored, see sanitize_meta(). Rich text from a user with the unfiltered_html
+			// capability is kept as typed, like post content. A password is kept as typed, like core's user password.
+			if ( $has_callback || $is_unfiltered || 'password' === $field_type ) {
+				// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Kept as typed, see above.
+				$values[ $key ] = map_deep( wp_unslash( $_POST[ $key ] ), 'wp_check_invalid_utf8' );
+				continue;
+			}
+
+			// map_deep() runs the field type's function on a string, or on each item of an array. A hand-made request can
+			// send an array to any field, so every item is sanitized and validated like a single value.
+			$values[ $key ] = match ( $field_type ) {
+				// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized by Convert::to_color().
+				'color'            => map_deep( wp_unslash( $_POST[ $key ] ), [ Convert::class, 'to_color' ] ),
+				'color-palette',
+				'gradient-palette' => map_deep( wp_unslash( $_POST[ $key ] ), 'sanitize_html_class' ),
+				'email'            => map_deep( wp_unslash( $_POST[ $key ] ), 'sanitize_email' ),
+				// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized by Convert::to_media().
+				'media'            => map_deep( wp_unslash( $_POST[ $key ] ), [ Convert::class, 'to_media' ] ),
+				'richtext'         => map_deep( wp_unslash( $_POST[ $key ] ), 'wp_kses_post' ),
+				'url'              => map_deep( wp_unslash( $_POST[ $key ] ), 'esc_url_raw' ),
+				default            => map_deep( wp_unslash( $_POST[ $key ] ), 'sanitize_textarea_field' ),
+			};
 		}
 
-		// Every field type has a sanitizer. A password is used as typed, like core's user password. Rich text is
-		// filtered with wp_kses_post() unless the user has the unfiltered_html capability, as for post content. Any
-		// other value keeps its line breaks and spaces.
-		return match ( Utils::get_field_type( $args ) ) {
-			'color'            => [ Convert::class, 'to_color' ],
-			'color-palette',
-			'gradient-palette' => 'sanitize_html_class',
-			'email'            => 'sanitize_email',
-			'media'            => [ Convert::class, 'to_media' ],
-			'password'         => 'wp_check_invalid_utf8',
-			'richtext'         => current_user_can( 'unfiltered_html' ) ? 'wp_check_invalid_utf8' : 'wp_kses_post',
-			'url'              => 'esc_url_raw',
-			default            => 'sanitize_textarea_field',
-		};
+		return $values;
 	}
 
 	/**
