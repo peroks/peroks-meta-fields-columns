@@ -202,6 +202,9 @@ own, so set the callbacks that decide what a valid value is and who may change i
       for a super admin on a multisite.
     - A callback replaces that rule and gets the decision in `$allowed`, which is false for a protected key, so start
       with `$allowed &&` to keep a protected key protected. A key whose callback returns false can't be edited either.
+    - The block editor sends every post meta key once one of them is edited, and core refuses the whole save if the user
+      can't edit one that has no stored value. The plugin leaves out of a REST post save the keys the user can't edit
+      that are sent back unchanged. A changed value is still refused.
     - The Add New Term form is the exception: it shows every field, but saves only those the user can edit.
 - **Settings** have no `auth_callback`. Who can save them is the capability of the setting page, `manage_options` by
   default, see [Settings and setting pages](#settings-and-setting-pages). A page you register yourself needs core's
