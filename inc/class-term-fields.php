@@ -570,9 +570,9 @@ class Term_Fields extends Base_Sections {
 			return;
 		}
 
-		// The sanitized submitted values of the fields the current user can edit. Verifies the core nonce.
-		$taxonomy = $this->screen->taxonomy;
-		$values   = $this->read_submitted_values( $term_id, $taxonomy, $nonce_action, $nonce_name );
+		// The sanitized submitted values of the fields the current user can edit.
+		// Verifies the core nonce and the current user's edit capability for each single meta key.
+		$values = $this->read_submitted_values( $term_id, $this->screen->taxonomy, $nonce_action, $nonce_name );
 
 		foreach ( $values as $meta_key => $value ) {
 			$args  = $this->fields[ $meta_key ];
@@ -580,18 +580,18 @@ class Term_Fields extends Base_Sections {
 			$value = apply_filters( 'peroks_meta_fields_columns/term/store_meta_value', $value, $term_id, $meta_key, $args );
 
 			// The sanitized copy and the default are only compared. Core sanitizes the value when it is stored.
-			$sanitized = isset( $value ) ? sanitize_meta( $meta_key, $value, static::OBJECT_TYPE, $taxonomy ) : null;
+			$sanitized = isset( $value ) ? sanitize_meta( $meta_key, $value, static::OBJECT_TYPE, $this->screen->taxonomy ) : null;
 			$default   = get_metadata_default( static::OBJECT_TYPE, $term_id, $meta_key, $args['single'] );
 
 			if ( array_key_exists( 'default', $args ) ) {
 				// Only a registered default. Sanitizing the empty one could change it.
-				$default = sanitize_meta( $meta_key, $default, static::OBJECT_TYPE, $taxonomy );
+				$default = sanitize_meta( $meta_key, $default, static::OBJECT_TYPE, $this->screen->taxonomy );
 			}
 
 			if ( metadata_exists( static::OBJECT_TYPE, $term_id, $meta_key ) ) {
 				// The currently stored value is only compared.
 				$current = get_metadata( static::OBJECT_TYPE, $term_id, $meta_key, $args['single'] );
-				$current = sanitize_meta( $meta_key, $current, static::OBJECT_TYPE, $taxonomy );
+				$current = sanitize_meta( $meta_key, $current, static::OBJECT_TYPE, $this->screen->taxonomy );
 
 				// A null or default value is deleted, so the default applies, like after a REST save.
 				if ( is_null( $sanitized ) || $sanitized === $default ) {

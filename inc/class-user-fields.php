@@ -458,7 +458,8 @@ class User_Fields extends Base_Sections {
 			return;
 		}
 
-		// The sanitized submitted values of the fields the current user can edit. Verifies the core nonce.
+		// The sanitized submitted values of the fields the current user can edit.
+		// Verifies the core nonce and the current user's edit capability for each single meta key.
 		$values = $this->read_submitted_values( $user_id, '', 'update-user_' . $user_id );
 
 		foreach ( $values as $meta_key => $value ) {
