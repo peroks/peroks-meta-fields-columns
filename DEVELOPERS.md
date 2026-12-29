@@ -49,7 +49,8 @@ register_post_meta( 'my-post-type', 'my_text', [
     'description'       => __( 'This is a text field description', 'my-text-domain' ),
     'default'           => __( 'Default text', 'my-text-domain' ),
     'sanitize_callback' => 'sanitize_text_field',
-    'auth_callback'     => fn( bool $allowed, string $key, int $id ): bool => $allowed && current_user_can( 'edit_post', $id ),
+    'auth_callback'     => fn( bool $allowed, string $key, int $id, int $user_id ): bool =>
+        $allowed && user_can( $user_id, 'edit_post', $id ),
     'show_in_rest'      => true, // Required for post meta in the block editor.
     'single'            => true,
     'field'             => [
@@ -73,7 +74,8 @@ register_term_meta( 'my-taxonomy', 'my_text', [
     'description'       => __( 'This is a text field description', 'my-text-domain' ),
     'default'           => __( 'Default text', 'my-text-domain' ),
     'sanitize_callback' => 'sanitize_text_field',
-    'auth_callback'     => fn( bool $allowed, string $key, int $id ): bool => $allowed && current_user_can( 'edit_term', $id ),
+    'auth_callback'     => fn( bool $allowed, string $key, int $id, int $user_id ): bool =>
+        $allowed && user_can( $user_id, 'edit_term', $id ),
     'single'            => true,
     'field'             => [
         'type' => 'text',
@@ -93,7 +95,8 @@ register_meta( 'user', 'my_text', [
     'description'       => __( 'This is a text field description', 'my-text-domain' ),
     'default'           => __( 'Default text', 'my-text-domain' ),
     'sanitize_callback' => 'sanitize_text_field',
-    'auth_callback'     => fn( bool $allowed, string $key, int $id ): bool => $allowed && current_user_can( 'edit_user', $id ),
+    'auth_callback'     => fn( bool $allowed, string $key, int $id, int $user_id ): bool =>
+        $allowed && user_can( $user_id, 'edit_user', $id ),
     'single'            => true,
     'field'             => [
         'type' => 'text',
@@ -191,7 +194,8 @@ own, so set the callbacks that decide what a valid value is and who may change i
   submitted value by its field type, see [Conversion and sanitizing](#conversion-and-sanitizing), but the block editor
   and setting pages only convert it to its type, so markup is stored as typed.
 - **`auth_callback`** (post, term and user meta): register one to restrict who can edit a key. WordPress decides with
-  `edit_post_meta`, `edit_term_meta` or `edit_user_meta`, which runs it with `$allowed`, the meta key and the object ID.
+  `edit_post_meta`, `edit_term_meta` or `edit_user_meta`, which runs it with `$allowed`, the meta key, the object ID and
+  the ID of the user it asks about.
     - Without a callback, anyone who can edit the post, term or user can edit the key, including users on their own
       profile. The first examples only check the capability WordPress would check anyway: change it to restrict.
     - A key starting with an underscore is protected instead: nobody can edit it, and its field is never shown, except
@@ -619,7 +623,8 @@ register_post_meta( 'page', 'hero_image', [
     'label'             => __( 'Hero image', 'my-text-domain' ),
     'default'           => 0,
     'sanitize_callback' => 'absint',
-    'auth_callback'     => fn( bool $allowed, string $key, int $id ): bool => $allowed && current_user_can( 'edit_post', $id ),
+    'auth_callback'     => fn( bool $allowed, string $key, int $id, int $user_id ): bool =>
+        $allowed && user_can( $user_id, 'edit_post', $id ),
     'show_in_rest'      => true,
     'single'            => true,
     'field'             => [
@@ -633,7 +638,8 @@ register_post_meta( 'page', 'hero_focal', [
     'label'             => __( 'Focal point', 'my-text-domain' ),
     'default'           => '0.5,0.5',
     'sanitize_callback' => [ Convert::class, 'to_focalpoint' ],
-    'auth_callback'     => fn( bool $allowed, string $key, int $id ): bool => $allowed && current_user_can( 'edit_post', $id ),
+    'auth_callback'     => fn( bool $allowed, string $key, int $id, int $user_id ): bool =>
+        $allowed && user_can( $user_id, 'edit_post', $id ),
     'show_in_rest'      => true,
     'single'            => true,
     'field'             => [
@@ -1062,7 +1068,8 @@ register_post_meta( 'my-post-type', 'my_distance', [
     'description'       => __( 'The distance in kilometers', 'my-text-domain' ),
     'default'           => 0,
     'sanitize_callback' => 'absint',
-    'auth_callback'     => fn( bool $allowed, string $key, int $id ): bool => $allowed && current_user_can( 'edit_post', $id ),
+    'auth_callback'     => fn( bool $allowed, string $key, int $id, int $user_id ): bool =>
+        $allowed && user_can( $user_id, 'edit_post', $id ),
     'show_in_rest'      => true,
     'single'            => true,
     'column'            => [],
@@ -1179,7 +1186,8 @@ register_post_meta( 'my-post-type', 'my_distance', [
     'description'       => __( 'The distance in kilometers', 'my-text-domain' ),
     'default'           => 0,
     'sanitize_callback' => 'absint',
-    'auth_callback'     => fn( bool $allowed, string $key, int $id ): bool => $allowed && current_user_can( 'edit_post', $id ),
+    'auth_callback'     => fn( bool $allowed, string $key, int $id, int $user_id ): bool =>
+        $allowed && user_can( $user_id, 'edit_post', $id ),
     'show_in_rest'      => true,
     'single'            => true,
     'column'            => [

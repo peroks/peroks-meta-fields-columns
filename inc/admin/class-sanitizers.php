@@ -81,13 +81,13 @@ class Sanitizers {
 		return match ( $type ) {
 			'integer', 'number' => fn( $value ) => Convert::to_type( $value, $type ),
 			'boolean'           => 'rest_sanitize_boolean',
-			'array'             => fn( $value ) => Convert::to_array( $value ),
+			'array'             => fn( $value ) => static::sanitize_items( Convert::to_array( $value ) ),
 			default             => 'sanitize_text_field',
 		};
 	}
 
 	/**
-	 * Gets the auth callback for an object type: the user must be allowed to edit the object.
+	 * Gets the auth callback for an object type: the user core asks about must be allowed to edit the object.
 	 *
 	 * @param string $object_type The object type: post, term or user.
 	 *
@@ -96,6 +96,7 @@ class Sanitizers {
 	public static function get_auth_callback( string $object_type ): callable {
 		$capability = "edit_{$object_type}";
 
-		return fn( bool $allowed, string $meta_key, int $object_id ): bool => $allowed && current_user_can( $capability, $object_id );
+		return fn( bool $allowed, string $meta_key, int $object_id, int $user_id ): bool =>
+			$allowed && user_can( $user_id, $capability, $object_id );
 	}
 }

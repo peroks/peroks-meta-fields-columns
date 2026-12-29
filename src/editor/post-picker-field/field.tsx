@@ -52,12 +52,12 @@ export default function Field(props: FieldProps) {
 	// Resolve the selected post's title for display before the user types.
 	// Uses the same search entity/cache — no separate REST endpoint needed.
 	// Guard: skip when nothing is selected (selected === 0).
-	const { records: selectedResults } = useEntityRecords<SearchResult>('root', 'search', {
-		include: selected > 0 ? [selected] : [],
-		type: 'post',
-		subtype: postType,
-		per_page: 1,
-	});
+	const { records: selectedResults } = useEntityRecords<SearchResult>(
+		'root',
+		'search',
+		{ include: [selected], type: 'post', subtype: postType, per_page: 1 },
+		{ enabled: selected > 0 }
+	);
 
 	const options = (searchResults ?? []).map((result) => ({
 		value: String(result.id),

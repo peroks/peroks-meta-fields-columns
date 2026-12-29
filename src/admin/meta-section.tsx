@@ -61,6 +61,9 @@ export function MetaSection(props: MetaSectionProps) {
 		});
 	};
 
+	// A default typed for one value type can be saved as something else under another. A new type starts without one.
+	const setMetaType = (value: Draft['metaType']) => update({ metaType: value, defaultValue: '' });
+
 	// The label starts from the key, until it is typed in.
 	const setKey = (value: string) => update({ key: value, ...(draft.labelTouched ? {} : { label: humanize(value) }) });
 
@@ -142,7 +145,7 @@ export function MetaSection(props: MetaSectionProps) {
 						<select
 							id="peroks-meta-fields-columns-type"
 							value={draft.metaType}
-							onChange={(event) => update({ metaType: event.target.value as Draft['metaType'] })}
+							onChange={(event) => setMetaType(event.target.value as Draft['metaType'])}
 						>
 							{(['string', 'integer', 'number', 'boolean', 'array'] as const).map((type) => (
 								<option key={type} value={type}>

@@ -122,6 +122,8 @@ export function toDefinition(draft: Draft, fieldTypes: FieldType[]): DefinitionI
 		Object.entries(draft.attributes).filter(([name, value]) => allowed.includes(name) && '' !== value)
 	);
 	const position = draft.columnPosition.trim();
+	const typedPriority = Number.parseInt(draft.priority, 10);
+	const priority = Number.isNaN(typedPriority) ? 10 : typedPriority;
 
 	let defaultValue: string | boolean | null = draft.defaultValue;
 
@@ -140,7 +142,7 @@ export function toDefinition(draft: Draft, fieldTypes: FieldType[]): DefinitionI
 		field: draft.hasField
 			? {
 					type: draft.fieldType,
-					priority: Number.parseInt(draft.priority, 10) || 10,
+					priority,
 					attributes,
 					options: fieldType?.options ? draft.options : [],
 				}
