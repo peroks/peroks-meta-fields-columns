@@ -29,6 +29,7 @@ class Setup {
 		remove_filter( 'register_meta_args', '_wp_register_meta_args_allowed_list' );
 		add_filter( 'register_meta_args', [ $this, 'allow_custom_meta_args' ], 10, 2 );
 
+		// Keeps the block editor's save from failing on meta the user can't edit.
 		add_action( 'rest_api_init', [ $this, 'init_rest_post_types' ] );
 	}
 
@@ -69,8 +70,8 @@ class Setup {
 				continue;
 			}
 
-			// Compared as JSON, where i.e. the numbers 1 and 1.0 are the same.
 			if ( wp_json_encode( $meta[ $name ] ) === wp_json_encode( $current[ $name ] ?? null ) ) {
+				// Compared as JSON, where i.e. the numbers 1 and 1.0 are the same.
 				unset( $meta[ $name ] );
 			}
 		}
