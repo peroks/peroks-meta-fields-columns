@@ -88,7 +88,7 @@ class Registry {
 			if ( empty( $args[ $text ] ) ) {
 				$args[ $text ] = $definition[ $text ];
 
-				// Remember it, so the admin screen can tell the text of the registration from this one.
+				// Remember it, so the meta definition screen can tell the text of the registration from this one.
 				$this->filled[ "{$object_type}|{$meta_key}|{$text}" ] = ! empty( $definition[ $text ] );
 			}
 		}

@@ -9,7 +9,7 @@ import { __ } from '@wordpress/i18n';
 import type { TabsProps, View } from './types';
 import { RouteLink } from './route-link';
 
-/** The tabs of the admin screen, in core's tab style. They are links to the views, not tabs of one page. */
+/** The tabs of the meta definition screen, in core's tab style. They are links to the views, not tabs of one page. */
 export function Tabs(props: TabsProps) {
 	const { route, navigate } = props;
 	const tabs: { view: View; label: string }[] = [

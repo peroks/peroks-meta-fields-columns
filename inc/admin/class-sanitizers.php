@@ -1,6 +1,6 @@
 <?php
 /**
- * The sanitize and auth callbacks of meta defined in the admin.
+ * The sanitize and auth callbacks of meta defined on the meta definition screen.
  *
  * @package peroks-meta-fields-columns
  */
@@ -11,7 +11,7 @@ namespace Peroks\Meta_Fields_Columns;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * The sanitize and auth callbacks of meta defined in the admin.
+ * The sanitize and auth callbacks of meta defined on the meta definition screen.
  *
  * A definition only holds data. The callbacks are picked here, never supplied by the definition.
  */
@@ -21,8 +21,8 @@ class Sanitizers {
 	 * Gets the sanitize callback for a field type and a meta type.
 	 *
 	 * The callbacks follow the recommendations in DEVELOPERS.md, see "Recommended args per field type".
-	 * Every callback takes the value as its only argument that matters, since core passes three more. Methods of Fields
-	 * and Columns are called in a closure, so that those arguments never reach one that gets another parameter later.
+	 * Every callback takes the value as its only argument that matters, since core passes three more. The plugin's own
+	 * methods are called in a closure, so that those arguments never reach one that gets another parameter later.
 	 *
 	 * @param string|null $field_type The field type, null for a column without a field.
 	 * @param string      $type       The registered meta type.

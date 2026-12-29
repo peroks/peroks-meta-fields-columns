@@ -13,7 +13,7 @@ defined( 'ABSPATH' ) || exit;
 /**
  * The general settings of the plugin.
  *
- * They are stored in one option that is only read by the admin screen, so it isn't autoloaded.
+ * They are stored in one option that is only read by the meta definition screen, so it isn't autoloaded.
  */
 class Settings {
 	use Singleton;

@@ -830,7 +830,7 @@ class Render {
 	 * - show_option_none   (string)  Label for the "none" option. Default '— Select —'.
 	 * - show_option_no_change (string) Label for a "no change" option. Default ''.
 	 * - option_none_value  (string)  Value when "none" is selected. Default '0'.
-	 * - post_status, exclude, sort_column, sort_order: like the block editor, see the README.
+	 * - post_status, exclude, sort_column, sort_order: like the block editor, see DEVELOPERS.md.
 	 *
 	 * The attribute aria-describedby isn't an argument of wp_dropdown_pages(): it is set on the select tag afterwards,
 	 * by default the ID of the field's description.
@@ -1060,8 +1060,8 @@ class Render {
 	 * normal filterable attribute, like on every control) is the classic-admin JS
 	 * module's sole signal for whether to enhance the control at all — it opts out only
 	 * for "add_term" (see Term_Fields::render_add_term_field()). A consumer's own
-	 * attributes filter can defeat that opt-out by removing it; see the README for why
-	 * that's an accepted risk, same as this field type's sanitize_callback.
+	 * attributes filter can defeat that opt-out by removing it. The plugin doesn't guard
+	 * against that, see "Rich text" in DEVELOPERS.md.
 	 *
 	 * @param string $key The meta or settings key.
 	 * @param mixed  $value The meta or settings value.
@@ -1199,11 +1199,11 @@ class Render {
 	/**
 	 * Renders a media control, an image and/or video picker.
 	 *
-	 * The value is an attachment ID, or an external URL stored by the block editor. The control's root element
-	 * carries the URL of the media in `data-url`, so a bound focal point control can display the same media, and
-	 * `data-empty`, the value of an empty control: `0` for an integer meta type, otherwise an empty string. A control
-	 * with a bound focal point doesn't display the media, since the focal point control does. A media field with a
-	 * string meta type also takes an external URL, with an "Insert from URL" button.
+	 * The value is an attachment ID, or, for a string meta type, an external URL, entered with an "Insert from URL"
+	 * button. The control's root element carries the URL of the media in `data-url`, so a bound focal point control
+	 * can display the same media, and `data-empty`, the value of an empty control: `0` for an integer meta type,
+	 * otherwise an empty string. A control with a bound focal point doesn't display the media, since the focal point
+	 * control does.
 	 *
 	 * @param string $key The meta or settings key.
 	 * @param mixed  $value The meta or settings value.

@@ -20,8 +20,8 @@ class Setup {
 	 * Constructor.
 	 */
 	protected function __construct() {
-		// Allow the registration of meta fields and columns. On every request: the admin screen reads the registered
-		// meta over the REST API, and core's allow list would otherwise remove the 'field' and 'column' args.
+		// Allow the registration of meta fields and columns. On every request: the meta definition screen reads the
+		// registered meta over the REST API, and core's allow list would otherwise remove the 'field' and 'column' args.
 		remove_filter( 'register_meta_args', '_wp_register_meta_args_allowed_list' );
 		add_filter( 'register_meta_args', [ $this, 'allow_custom_meta_args' ], 10, 2 );
 	}

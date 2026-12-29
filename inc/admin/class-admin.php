@@ -1,6 +1,6 @@
 <?php
 /**
- * The admin screen: the menu page and its assets.
+ * The meta definition screen: the menu page and its assets.
  *
  * @package peroks-meta-fields-columns
  */
@@ -11,7 +11,7 @@ namespace Peroks\Meta_Fields_Columns;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * The admin screen: the menu page and its assets.
+ * The meta definition screen: the menu page and its assets.
  *
  * The screen is one React app, mounted on the page. It routes between its list and form views with the `view` query
  * arg, see `src/admin`.

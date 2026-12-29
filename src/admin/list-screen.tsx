@@ -88,7 +88,7 @@ function columnFlags(column: ColumnDefinition | null): string[] {
 	return flags;
 }
 
-/** The label of a field type, or the type name itself when the admin doesn't know it. */
+/** The label of a field type, or the type name itself when the screen doesn't know it. */
 function fieldLabel(type: string, formData: FormData | null): string {
 	return formData?.field_types.find((fieldType) => fieldType.name === type)?.label ?? type;
 }

@@ -1,6 +1,6 @@
 <?php
 /**
- * The field types that can be defined in the admin.
+ * The field types that can be defined on the meta definition screen.
  *
  * @package peroks-meta-fields-columns
  */
@@ -11,7 +11,7 @@ namespace Peroks\Meta_Fields_Columns;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * The field types that can be defined in the admin.
+ * The field types that can be defined on the meta definition screen.
  */
 class Field_Types {
 
@@ -164,7 +164,7 @@ class Field_Types {
 	}
 
 	/**
-	 * Gets the field args of a definition, as the `field` and `column` meta args expect them.
+	 * Gets the `field` meta arg of a definition.
 	 *
 	 * @param array $definition The definition.
 	 *
@@ -190,8 +190,8 @@ class Field_Types {
 	}
 
 	/**
-	 * Gets the REST schema of the value of new meta, from Peroks Meta Fields and Columns: the options as an enum, date and time
-	 * formats and the items of an array.
+	 * Gets the REST schema of the value of new meta: the options as an enum, date and time formats and the items of an
+	 * array.
 	 *
 	 * Array meta without a field is shown as a list.
 	 *

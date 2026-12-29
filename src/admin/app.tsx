@@ -16,7 +16,7 @@ import { useRoute } from './router';
 import { SettingsScreen } from './settings-screen';
 import { Tabs } from './tabs';
 
-/** The admin screen: the notices and the view of the current route, with tabs for the views that are not a form. */
+/** The meta definition screen: the notices and the view of the current route, with tabs for the views that are not a form. */
 export function App() {
 	const [route, move] = useRoute();
 	const [notices, setNotices] = useState<Notice[]>([]);

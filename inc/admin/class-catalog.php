@@ -13,7 +13,7 @@ defined( 'ABSPATH' ) || exit;
 /**
  * What the site offers a definition: the registered meta keys, the post types, the taxonomies and the field types.
  *
- * The admin screen needs it to build the form, and the `Validator` to check a definition against the site.
+ * The meta definition screen needs it to build the form, and the `Validator` to check a definition against the site.
  */
 class Catalog {
 	use Singleton;
@@ -128,8 +128,8 @@ class Catalog {
 	/**
 	 * Gets the field of a registration in the shape of the field of a definition.
 	 *
-	 * Only what the admin screen shows: the type and its label, priority, scalar attributes and options. The label is
-	 * the one the screens of the object type use, so a type that the admin doesn't offer, like the focal point, has one.
+	 * Only what the meta definition screen shows: the type and its label, priority, scalar attributes and options. The label is
+	 * the one the screens of the object type use, so a type that the screen doesn't offer, like the focal point, has one.
 	 *
 	 * @param array $field_types The field types of the object type, see `get_object_field_types()`.
 	 * @param array $args        The registered meta args, which have a field.
