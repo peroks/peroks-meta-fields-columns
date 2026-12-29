@@ -481,7 +481,7 @@ class User_Fields extends Base_Sections {
 				$current = get_metadata( static::OBJECT_TYPE, $user_id, $meta_key, $args['single'] );
 				$current = sanitize_meta( $meta_key, $current, static::OBJECT_TYPE );
 
-				// A null or default value is deleted, so the default applies, like after a REST save.
+				// A null or default value is deleted, so the default applies.
 				if ( is_null( $sanitized ) || $sanitized === $default ) {
 					delete_user_meta( $user_id, wp_slash( $meta_key ) );
 				} elseif ( $sanitized !== $current ) {

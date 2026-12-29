@@ -593,7 +593,7 @@ class Term_Fields extends Base_Sections {
 				$current = get_metadata( static::OBJECT_TYPE, $term_id, $meta_key, $args['single'] );
 				$current = sanitize_meta( $meta_key, $current, static::OBJECT_TYPE, $this->screen->taxonomy );
 
-				// A null or default value is deleted, so the default applies, like after a REST save.
+				// A null or default value is deleted, so the default applies.
 				if ( is_null( $sanitized ) || $sanitized === $default ) {
 					delete_term_meta( $term_id, wp_slash( $meta_key ) );
 				} elseif ( $sanitized !== $current ) {
