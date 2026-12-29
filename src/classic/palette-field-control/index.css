@@ -1,4 +1,7 @@
-/* Core's own stylesheet for the palettes draws the swatches (wp-components), only what core draws with CSS-in-JS is here. */
+/*
+ * Core's own stylesheet for the palettes draws the swatches (wp-components), only what core draws with CSS-in-JS is
+ * here.
+ */
 /* Core aligns the Clear button to the end: here it follows the swatches, at the start. */
 div.peroks-meta-fields-columns-palette .components-circular-option-picker__custom-clear-wrapper {
 	justify-content: flex-start;

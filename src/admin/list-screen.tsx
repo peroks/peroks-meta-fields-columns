@@ -290,29 +290,6 @@ export function ListScreen(props: ListScreenProps) {
 		}
 	};
 
-	const duplicate = async (item: Definition) => {
-		setBusy(true);
-
-		try {
-			const { id: _id, ...rest } = item;
-			const copy = await runAbility<Definition>('create-definition', {
-				...rest,
-				key: `${item.key}_copy`,
-				label: sprintf(
-					/* translators: %s: the label of the definition that is copied. */
-					__('%s (copy)', 'peroks-meta-fields-columns'),
-					item.label
-				),
-			});
-
-			navigate({ view: 'edit', id: copy.id });
-		} catch (e) {
-			notify('error', errorMessage(e));
-		} finally {
-			setBusy(false);
-		}
-	};
-
 	const filters: Filter[] = ['all', 'post', 'term', 'user'];
 
 	/** The bulk actions, shown above and below the table when it has rows, like core's list tables. */
@@ -509,13 +486,12 @@ export function ListScreen(props: ListScreenProps) {
 														{definition.meta && (
 															<>
 																{' | '}
-																<Button
-																	variant="link"
-																	disabled={busy}
-																	onClick={() => duplicate(definition)}
+																<RouteLink
+																	route={{ view: 'new', id: definition.id }}
+																	navigate={navigate}
 																>
 																	{__('Duplicate', 'peroks-meta-fields-columns')}
-																</Button>
+																</RouteLink>
 															</>
 														)}
 														{' | '}

@@ -12,7 +12,7 @@ import type { Draft } from './draft';
 import type { Definition, EditScreenProps, RegisteredKey, Route } from './types';
 import { errorMessage, runAbility } from './ability';
 import { ColumnSection } from './column-section';
-import { columnDraft, emptyDraft, fieldDraft, toDefinition, toDraft } from './draft';
+import { columnDraft, emptyDraft, fieldDraft, toCopy, toDefinition, toDraft } from './draft';
 import { FieldSection } from './field-section';
 import { MetaSection } from './meta-section';
 import { setLeaveGuard } from './router';
@@ -26,7 +26,7 @@ export function EditScreen(props: EditScreenProps) {
 
 	// Whether a definition uses a registered meta key or defines a new one is decided when it is added, never later.
 	const [draft, setDraft] = useState<Draft | null>(() =>
-		isEditing
+		route.id
 			? null
 			: {
 					...emptyDraft(),
@@ -36,17 +36,17 @@ export function EditScreen(props: EditScreenProps) {
 					labelTouched: !!route.key,
 				}
 	);
-	const [initial, setInitial] = useState(() => (isEditing ? '' : JSON.stringify(draft)));
+	const [initial, setInitial] = useState(() => (route.id ? '' : JSON.stringify(draft)));
 	const [registered, setRegistered] = useState<RegisteredKey[] | null>(null);
 	const [loadError, setLoadError] = useState('');
 	const [saving, setSaving] = useState(false);
 
-	// Loads the definition that is edited.
+	// Loads the definition that is edited, or the one that a new definition is a copy of.
 	useEffect(() => {
-		if (isEditing) {
+		if (route.id) {
 			runAbility<Definition>('get-definition', { id: route.id })
 				.then((definition) => {
-					const loaded = toDraft(definition);
+					const loaded = isEditing ? toDraft(definition) : toCopy(definition);
 
 					setDraft(loaded);
 					setInitial(JSON.stringify(loaded));

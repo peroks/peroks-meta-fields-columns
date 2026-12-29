@@ -8,7 +8,9 @@ import { Notice as WpNotice } from '@wordpress/components';
  */
 import type { NoticesProps } from './types';
 
-/** The notices of the current screen. A message with several lines, as the server sends problems, is shown as a list. */
+/**
+ * The notices of the current screen. A message with several lines, as the server sends problems, is shown as a list.
+ */
 export function Notices(props: NoticesProps) {
 	const { notices, onRemove } = props;
 

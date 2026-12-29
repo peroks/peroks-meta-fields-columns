@@ -83,7 +83,9 @@ export type PostSectionProps = {
 	fields: Record<string, MetaArgs>;
 };
 
-/** The props of a field type's component, also the context of the `peroksMetaFieldsColumns.editor.RenderField` filter. */
+/**
+ * The props of a field type's component, also the context of the `peroksMetaFieldsColumns.editor.RenderField` filter.
+ */
 export type FieldProps = {
 	fieldType: string;
 	value: MetaValueType;

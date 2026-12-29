@@ -1,4 +1,9 @@
 /**
+ * WordPress dependencies
+ */
+import { __, sprintf } from '@wordpress/i18n';
+
+/**
  * Internal dependencies
  */
 import type {
@@ -111,6 +116,20 @@ export function toDraft(definition: Definition): Draft {
 		metaType: meta?.type ?? 'string',
 		defaultValue: null === meta?.default || undefined === meta?.default ? '' : String(meta.default),
 		showInRest: meta?.show_in_rest ?? 'post' === definition.object,
+	};
+}
+
+/** A new, unsaved draft that starts as a copy of a definition. Its key can be changed until it is created. */
+export function toCopy(definition: Definition): Draft {
+	return {
+		...toDraft(definition),
+		id: '',
+		key: `${definition.key}_copy`,
+		label: sprintf(
+			/* translators: %s: the label of the definition that is copied. */
+			__('%s (copy)', 'peroks-meta-fields-columns'),
+			definition.label
+		),
 	};
 }
 

@@ -16,12 +16,19 @@ import { useRoute } from './router';
 import { SettingsScreen } from './settings-screen';
 import { Tabs } from './tabs';
 
-/** The meta definition screen: the notices and the view of the current route, with tabs for the views that are not a form. */
+/**
+ * The meta definition screen: the notices and the view of the current route, with tabs for the views that are not a
+ * form.
+ */
 export function App() {
 	const [route, move] = useRoute();
 	const [notices, setNotices] = useState<Notice[]>([]);
 
-	const notify = useCallback((status: Notice['status'], message: string) => setNotices([{ status, message }]), []);
+	// The notices are at the top, out of view from the buttons at the bottom of a long screen, so the page goes there.
+	const notify = useCallback((status: Notice['status'], message: string) => {
+		setNotices([{ status, message }]);
+		window.scrollTo(0, 0);
+	}, []);
 
 	// Moving to another view clears the notices, except the one that tells how the move came about.
 	const navigate = useCallback(

@@ -10,7 +10,9 @@ import type { BasicMedia } from '../media-basic';
 import './index.css';
 
 export type MediaViewer = {
-	/** Displays the media, or clears the viewer without one. Unchanged media is left alone, so a video isn't reloaded. */
+	/**
+	 * Displays the media, or clears the viewer without one. Unchanged media is left alone, so a video isn't reloaded.
+	 */
 	setMedia: (media?: Pick<BasicMedia, 'alt' | 'type' | 'url'>) => void;
 };
 

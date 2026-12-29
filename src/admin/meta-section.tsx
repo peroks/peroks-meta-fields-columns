@@ -11,7 +11,10 @@ import type { Choice, MetaSectionProps, ObjectType } from './types';
 import { humanize } from './draft';
 import { Check, Row, Section } from './form';
 
-/** The meta of a definition: the key, label and value type of new meta, or what a registered key has, and its post types. */
+/**
+ * The meta of a definition: the key, label and value type of new meta, or what a registered key has, and its post
+ * types.
+ */
 export function MetaSection(props: MetaSectionProps) {
 	const { draft, update, formData, registered, registration, isView } = props;
 	const choicesByObject: Record<ObjectType, Choice[]> = {
