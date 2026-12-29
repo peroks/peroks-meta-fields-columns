@@ -27,10 +27,7 @@ trait Singleton {
 	 * @return static The class singleton.
 	 */
 	public static function instance(): static {
-		if ( empty( static::$instances[ static::class ] ) ) {
-			static::$instances[ static::class ] = new static();
-		}
-		return static::$instances[ static::class ];
+		return static::$instances[ static::class ] ??= new static();
 	}
 
 	/**

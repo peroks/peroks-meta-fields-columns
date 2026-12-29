@@ -1,6 +1,6 @@
 <?php
 /**
- * The abilities the admin screen runs through.
+ * The abilities the meta definition screen runs through.
  *
  * @package peroks-meta-fields-columns
  */
@@ -11,10 +11,10 @@ namespace Peroks\Meta_Fields_Columns;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * The abilities the admin screen runs through.
+ * The abilities the meta definition screen runs through.
  *
  * Each ability only maps its input to a method of Definitions, Catalog or Settings, with JSON schemas in and out. The
- * admin screen runs them through core's REST controller
+ * meta definition screen runs them through core's REST controller
  * (`/wp-abilities/v1/abilities/peroks-meta-fields-columns/<name>/run`). Needs WordPress 6.9.
  */
 class Abilities {

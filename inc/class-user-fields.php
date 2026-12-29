@@ -166,15 +166,10 @@ class User_Fields extends Base_Sections {
 			return;
 		}
 
-		// The edited user's ID, like user-edit.php: the requested user, else the current user (the own profile). The ID is
-		// validated as an integer and only used to check which fields the user may edit, see can_edit_field(). Saving
-		// verifies a nonce.
-		$posted   = filter_input( INPUT_POST, 'user_id', FILTER_VALIDATE_INT );
-		$user_id  = absint( $posted ?: filter_input( INPUT_GET, 'user_id', FILTER_VALIDATE_INT ) ) ?: get_current_user_id();
-		$is_field = fn( array $args, int|string $key ): bool => static::can_edit_field( (string) $key, $args, $user_id );
-
+		// All meta with a field. Which of them the current user can edit is checked where core provides
+		// the user's ID: when the form is rendered and when its values are stored.
 		$this->screen  = $screen;
-		$this->fields  = array_filter( $meta_keys, $is_field, ARRAY_FILTER_USE_BOTH );
+		$this->fields  = array_filter( $meta_keys, [ static::class, 'has_field_type' ] );
 		$this->columns = array_filter( $meta_keys, [ Utils::class, 'has_column' ] );
 
 		// Sort fields by priority.
@@ -205,6 +200,10 @@ class User_Fields extends Base_Sections {
 		if ( 'profile' === $this->screen->base && current_user_can( 'read' ) ) {
 			foreach ( static::group_by_section( $this->fields ) as $section_key => $section_args ) {
 				add_action( 'show_user_profile', function ( WP_User $user ) use ( $section_key, $section_args ): void {
+					// The section's fields the current user can edit on the user that core displays.
+					$fields                 = static::resolve_bindings( $this->get_editable_fields( $user->ID ) );
+					$section_args['fields'] = array_intersect_key( $fields, $section_args['fields'] );
+
 					// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped where the markup is built, see Render.
 					echo static::render_section_fields( (string) $section_key, $section_args, $user->ID );
 				}, $section_args['priority'] ?? 10 );
@@ -218,6 +217,10 @@ class User_Fields extends Base_Sections {
 		if ( 'user-edit' === $this->screen->base && current_user_can( 'edit_users' ) ) {
 			foreach ( static::group_by_section( $this->fields ) as $section_key => $section_args ) {
 				add_action( 'edit_user_profile', function ( WP_User $user ) use ( $section_key, $section_args ): void {
+					// The section's fields the current user can edit on the user that core displays.
+					$fields                 = static::resolve_bindings( $this->get_editable_fields( $user->ID ) );
+					$section_args['fields'] = array_intersect_key( $fields, $section_args['fields'] );
+
 					// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped where the markup is built, see Render.
 					echo static::render_section_fields( (string) $section_key, $section_args, $user->ID );
 				}, $section_args['priority'] ?? 10 );
@@ -385,6 +388,7 @@ class User_Fields extends Base_Sections {
 		$keys = join( ', ', array_fill( 0, count( $meta_keys ), '%s' ) );
 		$sql  = join( ' ', [
 			"EXISTS ( SELECT 1 FROM {$wpdb->usermeta} AS peroks_meta_fields_columns_search",
+			// phpcs:ignore WordPressVIPMinimum.Variables.RestrictedVariables.user_meta__wpdb__users -- The users list table's own query.
 			"WHERE peroks_meta_fields_columns_search.user_id = {$wpdb->users}.ID",
 			"AND peroks_meta_fields_columns_search.meta_key IN ( {$keys} )",
 			'AND peroks_meta_fields_columns_search.meta_value LIKE %s )',
@@ -449,43 +453,29 @@ class User_Fields extends Base_Sections {
 	 * @param int $user_id The user ID.
 	 */
 	public function store_values( int $user_id ): void {
-		// Verifies the nonce of core's profile form.
-		check_admin_referer( 'update-user_' . $user_id );
-
-		// The sanitized submitted values of the fields, the nonce is verified above.
-		$values = static::sanitize_submitted_values( $this->fields, '' );
-
-		// Ensure unchecked checkboxes, toggles and multiboxes are handled.
-		foreach ( $this->fields as $meta_key => $args ) {
-			$field_type = Utils::get_field_type( $args );
-
-			if ( in_array( $field_type, [ 'checkbox', 'toggle' ], true ) && empty( $values[ $meta_key ] ) ) {
-				$values[ $meta_key ] = false;
-			} elseif ( 'multibox' === $field_type && empty( $values[ $meta_key ] ) ) {
-				$values[ $meta_key ] = [];
-			}
+		// Capability: nothing is stored unless the current user can edit the user.
+		// Bail out early. The capability is also checked for each meta key below.
+		if ( ! current_user_can( 'edit_user', $user_id ) ) {
+			return;
 		}
 
+		// The sanitized submitted values of the fields the current user can edit.
+		// Verifies the core nonce and the current user's edit capability for each single meta key.
+		$values = $this->read_submitted_values( $user_id, '', 'update-user_' . $user_id );
+
 		foreach ( $values as $meta_key => $value ) {
-			$args    = $this->fields[ $meta_key ];
-			$value   = Utils::get_storable_value( $value, $args );
-			$default = get_metadata_default( static::OBJECT_TYPE, $user_id, $meta_key, $args['single'] );
-			$default = sanitize_meta( $meta_key, $default, static::OBJECT_TYPE );
-			$value   = isset( $value ) ? sanitize_meta( $meta_key, $value, static::OBJECT_TYPE ) : $value;
-			$value   = apply_filters( 'peroks_meta_fields_columns/user/store_meta_value', $value, $user_id, $meta_key, $args );
+			$args = $this->fields[ $meta_key ];
 
-			if ( metadata_exists( static::OBJECT_TYPE, $user_id, $meta_key ) ) {
-				$current = get_user_meta( $user_id, $meta_key, $args['single'] );
-				$current = sanitize_meta( $meta_key, $current, static::OBJECT_TYPE );
+			// Converts the submitted strings to the field's type. An empty number, list or date becomes null.
+			$value = Utils::get_storable_value( $value, $args );
+			$value = apply_filters( 'peroks_meta_fields_columns/user/store_meta_value', $value, $user_id, $meta_key, $args );
 
-				// An empty value (null) is deleted too, so the default applies, like after a REST save.
-				if ( is_null( $value ) || $value === $default ) {
-					delete_user_meta( $user_id, wp_slash( $meta_key ) );
-				} elseif ( $value !== $current ) {
-					update_user_meta( $user_id, wp_slash( $meta_key ), wp_slash( $value ) );
-				}
-			} elseif ( isset( $value ) && $value !== $default ) {
-				add_user_meta( $user_id, wp_slash( $meta_key ), wp_slash( $value ), true );
+			if ( is_null( $value ) ) {
+				// Like a REST save: null removes the value, so the default applies.
+				delete_user_meta( $user_id, wp_slash( $meta_key ) );
+			} else {
+				// Core runs the key's own sanitize_callback, if it has one. Other values are already sanitized above.
+				update_user_meta( $user_id, wp_slash( $meta_key ), wp_slash( $value ) );
 			}
 		}
 	}

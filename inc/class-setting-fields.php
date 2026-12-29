@@ -174,7 +174,7 @@ class Setting_Fields extends Base_Fields {
 	 * @return mixed The value to store.
 	 */
 	protected static function prepare_value( mixed $value, array $args ): mixed {
-		// An unticked checkbox, toggle or multibox isn't submitted, like in the term and user store_values().
+		// An unticked checkbox, toggle or multibox isn't submitted, like in read_submitted_values().
 		$value = match ( Utils::get_field_type( $args ) ) {
 			'checkbox',
 			'toggle'    => $value ?? false,

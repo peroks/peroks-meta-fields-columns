@@ -93,11 +93,11 @@ class Plugin {
 			__NAMESPACE__ . '\\Validator'      => static::path( 'inc/admin/class-validator.php' ),
 			__NAMESPACE__ . '\\Registry'       => static::path( 'inc/admin/class-registry.php' ),
 
-			// The abilities used by the admin screen and the settings they read and write.
+			// The abilities used by the meta definition screen and the settings they read and write.
 			__NAMESPACE__ . '\\Abilities'      => static::path( 'inc/admin/class-abilities.php' ),
 			__NAMESPACE__ . '\\Settings'       => static::path( 'inc/admin/class-settings.php' ),
 
-			// The admin screen.
+			// The meta definition screen.
 			__NAMESPACE__ . '\\Admin'          => static::path( 'inc/admin/class-admin.php' ),
 		];
 

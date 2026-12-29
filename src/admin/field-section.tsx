@@ -32,7 +32,7 @@ export function FieldSection(props: FieldSectionProps) {
 	const isInCode = Boolean(codeField);
 	const fieldType = formData.field_types.find((type) => type.name === draft.fieldType);
 
-	// The field type of a registration is listed even if the admin doesn't offer it for this meta key.
+	// The field type of a registration is listed even if the screen doesn't offer it for this meta key.
 	const typeChoices = fieldTypes.map(({ name, label }) => ({ name, label }));
 
 	if (codeField && !typeChoices.some((choice) => choice.name === codeField.type)) {

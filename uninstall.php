@@ -24,6 +24,7 @@ if ( is_multisite() ) {
 		'fields' => 'ids',
 		'number' => 0,
 	] ) as $peroks_meta_fields_columns_site ) {
+		// phpcs:ignore WordPressVIPMinimum.Functions.RestrictedFunctions.switch_to_blog_switch_to_blog -- Only options are deleted.
 		switch_to_blog( $peroks_meta_fields_columns_site );
 		$peroks_meta_fields_columns_clean();
 		restore_current_blog();

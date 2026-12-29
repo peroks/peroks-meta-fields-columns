@@ -19,7 +19,10 @@ export function setLeaveGuard(guard: (() => boolean) | null): void {
 	leaveGuard = guard;
 }
 
-/** Reads the route from the URL: `?view=new`, `?view=edit&definition=<id>`, `?view=import-export` or `?view=settings`, the list otherwise. */
+/**
+ * Reads the route from the URL: `?view=new`, `?view=new&definition=<id>` (a copy of that one),
+ * `?view=edit&definition=<id>`, `?view=import-export` or `?view=settings`, the list otherwise.
+ */
 export function parseRoute(): Route {
 	const params = new URLSearchParams(window.location.search);
 	const view = params.get('view');

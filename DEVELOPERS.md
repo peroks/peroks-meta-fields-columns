@@ -7,7 +7,8 @@ how to use it in the WordPress admin, without any code.
 
 - [Meta definitions](#meta-definitions): abilities, capability and stored version
 - [Registering fields](#registering-fields): post meta, term meta, user meta, settings and setting pages
-- [Security and sanitizing](#security-and-sanitizing): security callbacks, recommended args per field type, conversion
+- [Security and sanitizing](#security-and-sanitizing): security callbacks, locked keys, recommended args per field type,
+  conversion
 - [Configuring fields](#configuring-fields): properties, sections, field types, bindings, classic admin and block editor
 - [Custom field types](#custom-field-types): classic admin (PHP) and block editor (React)
 - [Hooks](#hooks): actions, PHP filters, JavaScript filters
@@ -49,7 +50,8 @@ register_post_meta( 'my-post-type', 'my_text', [
     'description'       => __( 'This is a text field description', 'my-text-domain' ),
     'default'           => __( 'Default text', 'my-text-domain' ),
     'sanitize_callback' => 'sanitize_text_field',
-    'auth_callback'     => fn( bool $allowed, string $key, int $id ): bool => $allowed && current_user_can( 'edit_post', $id ),
+    'auth_callback'     => fn( bool $allowed, string $key, int $id, int $user_id ): bool =>
+        $allowed && user_can( $user_id, 'edit_post', $id ),
     'show_in_rest'      => true, // Required for post meta in the block editor.
     'single'            => true,
     'field'             => [
@@ -73,7 +75,8 @@ register_term_meta( 'my-taxonomy', 'my_text', [
     'description'       => __( 'This is a text field description', 'my-text-domain' ),
     'default'           => __( 'Default text', 'my-text-domain' ),
     'sanitize_callback' => 'sanitize_text_field',
-    'auth_callback'     => fn( bool $allowed, string $key, int $id ): bool => $allowed && current_user_can( 'edit_term', $id ),
+    'auth_callback'     => fn( bool $allowed, string $key, int $id, int $user_id ): bool =>
+        $allowed && user_can( $user_id, 'edit_term', $id ),
     'single'            => true,
     'field'             => [
         'type' => 'text',
@@ -93,7 +96,8 @@ register_meta( 'user', 'my_text', [
     'description'       => __( 'This is a text field description', 'my-text-domain' ),
     'default'           => __( 'Default text', 'my-text-domain' ),
     'sanitize_callback' => 'sanitize_text_field',
-    'auth_callback'     => fn( bool $allowed, string $key, int $id ): bool => $allowed && current_user_can( 'edit_user', $id ),
+    'auth_callback'     => fn( bool $allowed, string $key, int $id, int $user_id ): bool =>
+        $allowed && user_can( $user_id, 'edit_user', $id ),
     'single'            => true,
     'field'             => [
         'type' => 'text',
@@ -191,16 +195,45 @@ own, so set the callbacks that decide what a valid value is and who may change i
   submitted value by its field type, see [Conversion and sanitizing](#conversion-and-sanitizing), but the block editor
   and setting pages only convert it to its type, so markup is stored as typed.
 - **`auth_callback`** (post, term and user meta): register one to restrict who can edit a key. WordPress decides with
-  `edit_post_meta`, `edit_term_meta` or `edit_user_meta`, which runs it with `$allowed`, the meta key and the object ID.
+  `edit_post_meta`, `edit_term_meta` or `edit_user_meta`, which runs it with `$allowed`, the meta key, the object ID and
+  the ID of the user it asks about.
     - Without a callback, anyone who can edit the post, term or user can edit the key, including users on their own
       profile. The first examples only check the capability WordPress would check anyway: change it to restrict.
     - A key starting with an underscore is protected instead: nobody can edit it, and its field is never shown, except
       for a super admin on a multisite.
     - A callback replaces that rule and gets the decision in `$allowed`, which is false for a protected key, so start
       with `$allowed &&` to keep a protected key protected. A key whose callback returns false can't be edited either.
+    - The Add New Term form is the exception: it shows every field, but saves only those the user can edit.
+    - **Known WordPress issue:** restricting a post meta key can make the block editor show "Updating failed" to users
+      who can't edit it, see [Locked keys in the block editor](#locked-keys-in-the-block-editor).
 - **Settings** have no `auth_callback`. Who can save them is the capability of the setting page, `manage_options` by
   default, see [Settings and setting pages](#settings-and-setting-pages). A page you register yourself needs core's
   `option_page_capability_{$option_page}` filter to let anyone below `manage_options` save.
+
+### Locked keys in the block editor
+
+Once one post meta key is edited, the block editor sends all of them. WordPress refuses a key the user can't edit,
+unless it has a single value that is already stored and comes back unchanged. The save then shows "Updating failed". The
+post and the other meta keys are saved by then, but what WordPress does after the meta, such as the
+`wp_after_insert_post` action, is skipped. This is WordPress core behaviour
+([Trac #48426](https://core.trac.wordpress.org/ticket/48426)), which the plugin doesn't change. It hits:
+
+- a locked key without a stored value, also when it has a registered default,
+- every locked key with `'single' => false`,
+- a stored value that comes back different, for example a boolean stored as `'0'`.
+
+Until WordPress fixes it, restrict only single-value keys, and give each a stored value: its registered default, or else
+an empty value of its type (`''`, `0` or `false`).
+
+```php
+// Gives the locked key a stored value, which the block editor sends back unchanged.
+add_action( 'save_post_my-post-type', function ( int $post_id ): void {
+	add_post_meta( $post_id, 'my_text', '', true ); // The registered default, if the key has one.
+} );
+```
+
+WordPress runs this before it checks the meta, so existing posts are covered on their next save. A boolean already
+stored as `'0'` has to be changed to `false`.
 
 ### Recommended args per field type
 
@@ -253,18 +286,20 @@ Term and user screens first read only their fields from the form. When a meta ke
 submitted string is sanitized by its field type, and tags are stripped like core does for its own fields on these
 screens:
 
-| Field type                      | Sanitized with                                                  |
-| :------------------------------ | :-------------------------------------------------------------- |
-| richtext                        | `wp_kses_post()`, unless the user has `unfiltered_html`         |
-| email, url                      | `sanitize_email()`, `esc_url_raw()`                             |
-| color, media                    | `Convert::to_color()`, `Convert::to_media()`                    |
-| color-palette, gradient-palette | `sanitize_html_class()`                                         |
-| password                        | Only checked for valid UTF-8                                    |
-| all other field types           | `sanitize_textarea_field()`, which keeps line breaks and spaces |
+| Field type                      | Sanitized with                                                       |
+| :------------------------------ | :------------------------------------------------------------------- |
+| richtext                        | `wp_kses_post()`, unless the user has `unfiltered_html`              |
+| email, url                      | `sanitize_email()`, `esc_url_raw()`                                  |
+| color, media                    | `Convert::to_color()`, `Convert::to_media()`                         |
+| color-palette, gradient-palette | `sanitize_html_class()`                                              |
+| password                        | Only checked for valid UTF-8                                         |
+| textarea, list, custom types    | `sanitize_textarea_field()`, which keeps line breaks and spaces      |
+| all other field types           | `sanitize_text_field()`, which also collapses spaces and line breaks |
 
 A key with a `sanitize_callback` is only checked for valid UTF-8 here: your callback decides. A custom field type that
-submits markup needs one. A meta key made on the meta definition screen gets a `sanitize_callback` with the same rules,
-except that single-line fields such as text use `sanitize_text_field()`, which also collapses spaces and line breaks.
+submits markup needs one. A meta key made on the meta definition screen gets its own `sanitize_callback`.
+
+A multibox and a custom field type may submit an array, and each item is sanitized on its own.
 
 1. **Conversion (the plugin):** `Convert::to_schema()` changes the submitted value to the shape of the field's schema.
    It doesn't fix invalid content.
@@ -276,9 +311,8 @@ except that single-line fields such as text use `sanitize_text_field()`, which a
 2. **Type (core):** `rest_sanitize_value_from_schema()` converts the value to its type, i.e. `"10"` to `10`. The value
    isn't validated on these screens yet: an invalid value, i.e. an option that doesn't exist, is stored as sanitized. In
    the block editor, REST validates it.
-3. **Sanitizing (the developer):** the registered `sanitize_callback` runs last, when the value is stored. On term and
-   user screens it also runs on the default, the new and the current value, to compare them, so up to four times in one
-   save. It must give the same result when it runs on its own output, and have no side effects.
+3. **Sanitizing (the developer):** the registered `sanitize_callback` runs last, when the value is stored. It must give
+   the same result when it runs on its own output, and have no side effects.
 
 **The schema** is the registered `show_in_rest.schema` when there is one. Otherwise, on term, user and setting screens,
 it comes from the field type's `get_schema` callback, see [Classic admin (PHP)](#classic-admin-php). The registered
@@ -292,9 +326,9 @@ it comes from the field type's `get_schema` callback, see [Classic admin (PHP)](
 | date, datetime  | `string`             | `format: date-time`                             |
 | time            | `string`             | a `pattern` for `H:i` (core has no time format) |
 
-**Convert stored values first.** If you register a stricter `show_in_rest.schema`: the block editor sends all post meta
-on every save, and REST validates each value against its schema. A stored value that doesn't match it, i.e. an older
-date format or an option that no longer exists, blocks every save of that post ("Updating failed"). Convert or delete
+**Convert stored values first.** If you register a stricter `show_in_rest.schema`: once one post meta key is edited, the
+block editor sends all of them, and REST validates each value against its schema. A stored value that doesn't match it,
+i.e. an older date format or an option that no longer exists, then fails the save ("Updating failed"). Convert or delete
 such values before you register the schema.
 
 On setting screens, the conversion runs in `sanitize_option_{$option}` at priority 5, before the `sanitize_callback`.
@@ -309,7 +343,8 @@ Stored formats:
 
 A datetime is a local time in the site's timezone, like in core: a value with a timezone is converted to it.
 
-Give a date, datetime or time `default` in the stored format, otherwise every save stores the default as a value.
+Give a date, datetime or time `default` in the stored format: until a value is saved, reading the meta or setting
+returns the default as you wrote it.
 
 ## Configuring fields
 
@@ -616,7 +651,8 @@ register_post_meta( 'page', 'hero_image', [
     'label'             => __( 'Hero image', 'my-text-domain' ),
     'default'           => 0,
     'sanitize_callback' => 'absint',
-    'auth_callback'     => fn( bool $allowed, string $key, int $id ): bool => $allowed && current_user_can( 'edit_post', $id ),
+    'auth_callback'     => fn( bool $allowed, string $key, int $id, int $user_id ): bool =>
+        $allowed && user_can( $user_id, 'edit_post', $id ),
     'show_in_rest'      => true,
     'single'            => true,
     'field'             => [
@@ -630,7 +666,8 @@ register_post_meta( 'page', 'hero_focal', [
     'label'             => __( 'Focal point', 'my-text-domain' ),
     'default'           => '0.5,0.5',
     'sanitize_callback' => [ Convert::class, 'to_focalpoint' ],
-    'auth_callback'     => fn( bool $allowed, string $key, int $id ): bool => $allowed && current_user_can( 'edit_post', $id ),
+    'auth_callback'     => fn( bool $allowed, string $key, int $id, int $user_id ): bool =>
+        $allowed && user_can( $user_id, 'edit_post', $id ),
     'show_in_rest'      => true,
     'single'            => true,
     'field'             => [
@@ -1026,11 +1063,11 @@ add_filter( 'register_meta_args', function ( array $args, array $defaults, strin
 
 #### Other filters
 
-| Hook                                               | Description                                                                                                |
-| :------------------------------------------------- | :--------------------------------------------------------------------------------------------------------- |
-| `peroks_meta_fields_columns/term/store_meta_value` | Filter a term meta value just before it is saved. Receives `$value, $term_id, $meta_key, $args`.           |
-| `peroks_meta_fields_columns/user/store_meta_value` | Filter a user meta value just before it is saved. Receives `$value, $user_id, $meta_key, $args`.           |
-| `peroks_meta_fields_columns/separator`             | Filter the separator used to split or join string/array values. Receives `$separator, $field_type, $args`. |
+| Hook                                               | Description                                                                                                                                     |
+| :------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `peroks_meta_fields_columns/term/store_meta_value` | Filter a term meta value before it is saved. A key's `sanitize_callback` runs after this filter. Receives `$value, $term_id, $meta_key, $args`. |
+| `peroks_meta_fields_columns/user/store_meta_value` | Filter a user meta value before it is saved. A key's `sanitize_callback` runs after this filter. Receives `$value, $user_id, $meta_key, $args`. |
+| `peroks_meta_fields_columns/separator`             | Filter the separator used to split or join string/array values. Receives `$separator, $field_type, $args`.                                      |
 
 ### JavaScript filters
 
@@ -1059,7 +1096,8 @@ register_post_meta( 'my-post-type', 'my_distance', [
     'description'       => __( 'The distance in kilometers', 'my-text-domain' ),
     'default'           => 0,
     'sanitize_callback' => 'absint',
-    'auth_callback'     => fn( bool $allowed, string $key, int $id ): bool => $allowed && current_user_can( 'edit_post', $id ),
+    'auth_callback'     => fn( bool $allowed, string $key, int $id, int $user_id ): bool =>
+        $allowed && user_can( $user_id, 'edit_post', $id ),
     'show_in_rest'      => true,
     'single'            => true,
     'column'            => [],
@@ -1176,7 +1214,8 @@ register_post_meta( 'my-post-type', 'my_distance', [
     'description'       => __( 'The distance in kilometers', 'my-text-domain' ),
     'default'           => 0,
     'sanitize_callback' => 'absint',
-    'auth_callback'     => fn( bool $allowed, string $key, int $id ): bool => $allowed && current_user_can( 'edit_post', $id ),
+    'auth_callback'     => fn( bool $allowed, string $key, int $id, int $user_id ): bool =>
+        $allowed && user_can( $user_id, 'edit_post', $id ),
     'show_in_rest'      => true,
     'single'            => true,
     'column'            => [

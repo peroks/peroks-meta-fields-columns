@@ -88,7 +88,7 @@ function columnFlags(column: ColumnDefinition | null): string[] {
 	return flags;
 }
 
-/** The label of a field type, or the type name itself when the admin doesn't know it. */
+/** The label of a field type, or the type name itself when the screen doesn't know it. */
 function fieldLabel(type: string, formData: FormData | null): string {
 	return formData?.field_types.find((fieldType) => fieldType.name === type)?.label ?? type;
 }
@@ -283,29 +283,6 @@ export function ListScreen(props: ListScreenProps) {
 			setBulkAction('');
 			notify('success', __('Deleted.', 'peroks-meta-fields-columns'));
 			await load();
-		} catch (e) {
-			notify('error', errorMessage(e));
-		} finally {
-			setBusy(false);
-		}
-	};
-
-	const duplicate = async (item: Definition) => {
-		setBusy(true);
-
-		try {
-			const { id: _id, ...rest } = item;
-			const copy = await runAbility<Definition>('create-definition', {
-				...rest,
-				key: `${item.key}_copy`,
-				label: sprintf(
-					/* translators: %s: the label of the definition that is copied. */
-					__('%s (copy)', 'peroks-meta-fields-columns'),
-					item.label
-				),
-			});
-
-			navigate({ view: 'edit', id: copy.id });
 		} catch (e) {
 			notify('error', errorMessage(e));
 		} finally {
@@ -509,13 +486,12 @@ export function ListScreen(props: ListScreenProps) {
 														{definition.meta && (
 															<>
 																{' | '}
-																<Button
-																	variant="link"
-																	disabled={busy}
-																	onClick={() => duplicate(definition)}
+																<RouteLink
+																	route={{ view: 'new', id: definition.id }}
+																	navigate={navigate}
 																>
 																	{__('Duplicate', 'peroks-meta-fields-columns')}
-																</Button>
+																</RouteLink>
 															</>
 														)}
 														{' | '}

@@ -11,7 +11,10 @@ import type { Choice, MetaSectionProps, ObjectType } from './types';
 import { humanize } from './draft';
 import { Check, Row, Section } from './form';
 
-/** The meta of a definition: the key, label and value type of new meta, or what a registered key has, and its post types. */
+/**
+ * The meta of a definition: the key, label and value type of new meta, or what a registered key has, and its post
+ * types.
+ */
 export function MetaSection(props: MetaSectionProps) {
 	const { draft, update, formData, registered, registration, isView } = props;
 	const choicesByObject: Record<ObjectType, Choice[]> = {
@@ -60,6 +63,9 @@ export function MetaSection(props: MetaSectionProps) {
 			showInRest: 'post' === value,
 		});
 	};
+
+	// A default typed for one value type can be saved as something else under another. A new type starts without one.
+	const setMetaType = (value: Draft['metaType']) => update({ metaType: value, defaultValue: '' });
 
 	// The label starts from the key, until it is typed in.
 	const setKey = (value: string) => update({ key: value, ...(draft.labelTouched ? {} : { label: humanize(value) }) });
@@ -142,7 +148,7 @@ export function MetaSection(props: MetaSectionProps) {
 						<select
 							id="peroks-meta-fields-columns-type"
 							value={draft.metaType}
-							onChange={(event) => update({ metaType: event.target.value as Draft['metaType'] })}
+							onChange={(event) => setMetaType(event.target.value as Draft['metaType'])}
 						>
 							{(['string', 'integer', 'number', 'boolean', 'array'] as const).map((type) => (
 								<option key={type} value={type}>

@@ -98,9 +98,16 @@ class Validator {
 	 * @param array|null $field    The field of the definition.
 	 * @param string[]   $problems The problems found so far, added to by reference.
 	 *
-	 * @return mixed The cleaned default.
+	 * @return mixed The cleaned default, or null when the field type cannot store the value type.
 	 */
 	protected function clean_default( array $meta, array|null $field, array &$problems ): mixed {
+		$field_type = Field_Types::get( $field['type'] ?? '' );
+
+		if ( $field_type && ! in_array( $meta['type'], $field_type['types'], true ) ) {
+			// normalize_field() has reported the mismatch. The field type's callback may not take this value type.
+			return null;
+		}
+
 		$default  = $meta['default'];
 		$clean    = Sanitizers::get_sanitize_callback( $field['type'] ?? null, $meta['type'] )( $default );
 		$is_time  = 'time' === ( $field['type'] ?? '' );
@@ -283,7 +290,19 @@ class Validator {
 			];
 		}
 
-		$default = $meta['default'] ?? null;
+		// A default that doesn't fit a number or integer type is reported, not dropped or cut to a whole number.
+		$default   = $meta['default'] ?? null;
+		$has_value = ! in_array( $default, [ null, '' ], true );
+		$is_whole  = is_numeric( $default ) && false !== filter_var( $default, FILTER_VALIDATE_INT );
+
+		if ( $has_value && 'integer' === $type && ! $is_whole ) {
+			$problems[] = __( 'The default value must be a whole number.', 'peroks-meta-fields-columns' );
+		}
+
+		if ( $has_value && 'number' === $type && ! is_numeric( $default ) ) {
+			$problems[] = __( 'The default value must be a number.', 'peroks-meta-fields-columns' );
+		}
+
 		$default = match ( $type ) {
 			'string'  => is_scalar( $default ) ? trim( (string) $default ) : null,
 			'integer' => is_numeric( $default ) ? (int) $default : null,

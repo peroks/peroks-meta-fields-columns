@@ -1,4 +1,9 @@
 /**
+ * WordPress dependencies
+ */
+import { __, sprintf } from '@wordpress/i18n';
+
+/**
  * Internal dependencies
  */
 import type {
@@ -114,6 +119,20 @@ export function toDraft(definition: Definition): Draft {
 	};
 }
 
+/** A new, unsaved draft that starts as a copy of a definition. Its key can be changed until it is created. */
+export function toCopy(definition: Definition): Draft {
+	return {
+		...toDraft(definition),
+		id: '',
+		key: `${definition.key}_copy`,
+		label: sprintf(
+			/* translators: %s: the label of the definition that is copied. */
+			__('%s (copy)', 'peroks-meta-fields-columns'),
+			definition.label
+		),
+	};
+}
+
 /** Turns a draft into what the abilities take: empty values are left out, the server validates the rest. */
 export function toDefinition(draft: Draft, fieldTypes: FieldType[]): DefinitionInput {
 	const fieldType = fieldTypes.find((type) => type.name === draft.fieldType);
@@ -122,6 +141,8 @@ export function toDefinition(draft: Draft, fieldTypes: FieldType[]): DefinitionI
 		Object.entries(draft.attributes).filter(([name, value]) => allowed.includes(name) && '' !== value)
 	);
 	const position = draft.columnPosition.trim();
+	const typedPriority = Number.parseInt(draft.priority, 10);
+	const priority = Number.isNaN(typedPriority) ? 10 : typedPriority;
 
 	let defaultValue: string | boolean | null = draft.defaultValue;
 
@@ -140,7 +161,7 @@ export function toDefinition(draft: Draft, fieldTypes: FieldType[]): DefinitionI
 		field: draft.hasField
 			? {
 					type: draft.fieldType,
-					priority: Number.parseInt(draft.priority, 10) || 10,
+					priority,
 					attributes,
 					options: fieldType?.options ? draft.options : [],
 				}

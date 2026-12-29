@@ -3,7 +3,7 @@
 	"apiVersion": 3,
 	"name": "peroks-meta-fields-columns/admin",
 	"title": "Peroks Meta Fields and Columns admin app",
-	"description": "The admin screen. Not a real block: block.json only makes wp-scripts build the entry point.",
+	"description": "The meta definition screen. Not a real block: block.json only makes wp-scripts build the entry point.",
 	"textdomain": "peroks-meta-fields-columns",
 	"editorScript": "file:index.tsx"
 }

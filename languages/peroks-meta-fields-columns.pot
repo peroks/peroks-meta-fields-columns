@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-21T21:47:00+00:00\n"
+"POT-Creation-Date: 2026-12-29T11:20:39+00:00\n"
 "Project-Id-Version: Peroks Meta Fields and Columns 2.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/peroks-meta-fields-columns\n"
 "X-Domain: peroks-meta-fields-columns\n"
@@ -183,133 +183,133 @@ msgid "The definition does not exist."
 msgstr ""
 
 #: inc/admin/class-field-types.php:31
-#: inc/class-post-fields.php:96
+#: inc/class-post-fields.php:102
 #: inc/class-render.php:115
 msgid "Text"
 msgstr ""
 
 #: inc/admin/class-field-types.php:36
-#: inc/class-post-fields.php:172
+#: inc/class-post-fields.php:178
 #: inc/class-render.php:206
 msgid "Textarea"
 msgstr ""
 
 #: inc/admin/class-field-types.php:41
-#: inc/class-post-fields.php:104
+#: inc/class-post-fields.php:110
 #: inc/class-render.php:123
 msgid "Email"
 msgstr ""
 
 #: inc/admin/class-field-types.php:46
-#: inc/class-post-fields.php:108
+#: inc/class-post-fields.php:114
 #: inc/class-render.php:127
 msgid "URL"
 msgstr ""
 
 #: inc/admin/class-field-types.php:51
-#: inc/class-post-fields.php:100
+#: inc/class-post-fields.php:106
 #: inc/class-render.php:119
 msgid "Phone"
 msgstr ""
 
 #: inc/admin/class-field-types.php:56
-#: inc/class-post-fields.php:112
+#: inc/class-post-fields.php:118
 #: inc/class-render.php:131
 msgid "Password"
 msgstr ""
 
 #: inc/admin/class-field-types.php:60
-#: inc/class-post-fields.php:116
+#: inc/class-post-fields.php:122
 #: inc/class-render.php:136
 msgid "Number"
 msgstr ""
 
 #: inc/admin/class-field-types.php:69
-#: inc/class-post-fields.php:120
+#: inc/class-post-fields.php:126
 #: inc/class-render.php:140
 msgid "Color picker"
 msgstr ""
 
 #: inc/admin/class-field-types.php:74
-#: inc/class-post-fields.php:124
+#: inc/class-post-fields.php:130
 #: inc/class-render.php:145
 msgid "Color palette"
 msgstr ""
 
 #: inc/admin/class-field-types.php:78
-#: inc/class-post-fields.php:128
+#: inc/class-post-fields.php:134
 #: inc/class-render.php:150
 msgid "Gradient palette"
 msgstr ""
 
 #: inc/admin/class-field-types.php:82
-#: inc/class-post-fields.php:136
+#: inc/class-post-fields.php:142
 #: inc/class-render.php:160
 msgid "Date"
 msgstr ""
 
 #: inc/admin/class-field-types.php:86
-#: inc/class-post-fields.php:132
+#: inc/class-post-fields.php:138
 #: inc/class-render.php:155
 msgid "Date and time"
 msgstr ""
 
 #: inc/admin/class-field-types.php:90
-#: inc/class-post-fields.php:140
+#: inc/class-post-fields.php:146
 #: inc/class-render.php:165
 msgid "Time"
 msgstr ""
 
 #: inc/admin/class-field-types.php:94
-#: inc/class-post-fields.php:148
+#: inc/class-post-fields.php:154
 #: inc/class-render.php:170
 msgid "Checkbox"
 msgstr ""
 
 #: inc/admin/class-field-types.php:98
-#: inc/class-post-fields.php:144
+#: inc/class-post-fields.php:150
 #: inc/class-render.php:175
 msgid "Toggle"
 msgstr ""
 
 #: inc/admin/class-field-types.php:102
-#: inc/class-post-fields.php:152
+#: inc/class-post-fields.php:158
 #: inc/class-render.php:180
 msgid "Multibox"
 msgstr ""
 
 #: inc/admin/class-field-types.php:107
-#: inc/class-post-fields.php:156
+#: inc/class-post-fields.php:162
 #: inc/class-render.php:186
 msgid "Radio buttons"
 msgstr ""
 
 #: inc/admin/class-field-types.php:112
-#: inc/class-post-fields.php:160
+#: inc/class-post-fields.php:166
 #: inc/class-render.php:192
 msgid "Dropdown"
 msgstr ""
 
 #: inc/admin/class-field-types.php:117
-#: inc/class-post-fields.php:176
+#: inc/class-post-fields.php:182
 #: inc/class-render.php:215
 msgid "List"
 msgstr ""
 
 #: inc/admin/class-field-types.php:121
-#: inc/class-post-fields.php:168
+#: inc/class-post-fields.php:174
 #: inc/class-render.php:197
 msgid "Post selector"
 msgstr ""
 
 #: inc/admin/class-field-types.php:126
-#: inc/class-post-fields.php:164
+#: inc/class-post-fields.php:170
 #: inc/class-render.php:201
 msgid "Post picker"
 msgstr ""
 
 #: inc/admin/class-field-types.php:131
-#: inc/class-post-fields.php:180
+#: inc/class-post-fields.php:186
 #: inc/class-render.php:220
 msgid "Media"
 msgstr ""
@@ -331,110 +331,118 @@ msgstr ""
 msgid "The default value"
 msgstr ""
 
-#: inc/admin/class-validator.php:114
+#: inc/admin/class-validator.php:121
 msgid "The default value is not valid for this field type."
 msgstr ""
 
 #. translators: %s: a post type or taxonomy name.
-#: inc/admin/class-validator.php:138
-#: inc/admin/class-validator.php:378
+#: inc/admin/class-validator.php:145
+#: inc/admin/class-validator.php:397
 #, php-format
 msgid "\"%s\" does not exist."
 msgstr ""
 
-#: inc/admin/class-validator.php:162
+#: inc/admin/class-validator.php:169
 msgid "The meta key is required."
 msgstr ""
 
-#: inc/admin/class-validator.php:170
+#: inc/admin/class-validator.php:177
 msgid "Use lowercase letters, digits, hyphens and underscores in the meta key, and do not start with an underscore."
 msgstr ""
 
-#: inc/admin/class-validator.php:175
+#: inc/admin/class-validator.php:182
 msgid "The meta key can have at most 255 characters."
 msgstr ""
 
-#: inc/admin/class-validator.php:179
+#: inc/admin/class-validator.php:186
 msgid "This meta key is used by WordPress and cannot be defined here."
 msgstr ""
 
-#: inc/admin/class-validator.php:183
+#: inc/admin/class-validator.php:190
 msgid "This meta key is already registered by code. Choose it from the registered meta keys instead."
 msgstr ""
 
-#: inc/admin/class-validator.php:187
+#: inc/admin/class-validator.php:194
 msgid "The label is required."
 msgstr ""
 
-#: inc/admin/class-validator.php:193
+#: inc/admin/class-validator.php:200
 msgid "This meta key is not registered."
 msgstr ""
 
 #. translators: 1: a field type name, 2: a value type like string or integer.
-#: inc/admin/class-validator.php:201
+#: inc/admin/class-validator.php:208
 #, php-format
 msgid "The field type \"%1$s\" cannot store the registered value type \"%2$s\"."
 msgstr ""
 
-#: inc/admin/class-validator.php:211
+#: inc/admin/class-validator.php:218
 msgid "There is already a definition for this meta key."
 msgstr ""
 
-#: inc/admin/class-validator.php:278
+#: inc/admin/class-validator.php:285
 msgid "Choose a value type."
 msgstr ""
 
-#: inc/admin/class-validator.php:321
+#: inc/admin/class-validator.php:299
+msgid "The default value must be a whole number."
+msgstr ""
+
+#: inc/admin/class-validator.php:303
+msgid "The default value must be a number."
+msgstr ""
+
+#: inc/admin/class-validator.php:340
 msgid "Choose a field type."
 msgstr ""
 
 #. translators: %s: a field type name.
-#: inc/admin/class-validator.php:327
+#: inc/admin/class-validator.php:346
 #, php-format
 msgid "The field type \"%s\" cannot be used for this kind of meta."
 msgstr ""
 
 #. translators: 1: a field type name, 2: a value type like string or integer.
-#: inc/admin/class-validator.php:332
+#: inc/admin/class-validator.php:351
 #, php-format
 msgid "The field type \"%1$s\" cannot store the value type \"%2$s\"."
 msgstr ""
 
 #. translators: %s: an attribute name like min.
-#: inc/admin/class-validator.php:370
+#: inc/admin/class-validator.php:389
 #, php-format
 msgid "The value of \"%s\" is not valid."
 msgstr ""
 
 #. translators: %s: an option value.
-#: inc/admin/class-validator.php:414
+#: inc/admin/class-validator.php:433
 #, php-format
 msgid "The option value \"%s\" must be a whole number."
 msgstr ""
 
 #. translators: %s: an option value.
-#: inc/admin/class-validator.php:419
+#: inc/admin/class-validator.php:438
 #, php-format
 msgid "The option value \"%s\" is used twice."
 msgstr ""
 
-#: inc/admin/class-validator.php:429
+#: inc/admin/class-validator.php:448
 msgid "Add at least one option with a value and a label."
 msgstr ""
 
-#: inc/admin/class-validator.php:459
+#: inc/admin/class-validator.php:478
 msgid "Use a number, \"before <column>\" or \"after <column>\" as the column position."
 msgstr ""
 
-#: inc/class-post-fields.php:185
+#: inc/class-post-fields.php:191
 #: inc/class-render.php:226
 msgid "Focal point"
 msgstr ""
 
 #. Translators: %s: column name.
-#: inc/class-post-fields.php:428
-#: inc/class-term-fields.php:431
-#: inc/class-user-fields.php:304
+#: inc/class-post-fields.php:433
+#: inc/class-term-fields.php:433
+#: inc/class-user-fields.php:309
 #, php-format
 msgid "Table ordered by %s."
 msgstr ""

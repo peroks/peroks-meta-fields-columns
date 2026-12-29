@@ -239,7 +239,8 @@ class Term_Fields extends Base_Sections {
 	 */
 	public function set_ajax_screen(): void {
 		if ( wp_doing_ajax() ) {
-			// The screen ID the request's list table uses, see wp_ajax_add_tag() and wp_ajax_inline_save_tax().
+			// We don't store anything here, just getting the screen base. Core verifies the nonce and capability.
+			// If either check fails, core terminates the request with an error before anything is stored.
 			// sanitize_key() sanitizes the values on its own. The filter_input() filter is only for static checks.
 			$screen = match ( sanitize_key( (string) filter_input( INPUT_POST, 'action', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) ) ) {
 				'add-tag'         => sanitize_key( (string) filter_input( INPUT_POST, 'screen', FILTER_SANITIZE_FULL_SPECIAL_CHARS ) ),
@@ -274,14 +275,10 @@ class Term_Fields extends Base_Sections {
 			return;
 		}
 
-		// The edited term's ID, from the term edit page and its save. The add term form has none yet. The ID is validated
-		// as an integer and only used to check which fields the user may edit, see can_edit_field(). Saving verifies a nonce.
-		$posted   = filter_input( INPUT_POST, 'tag_ID', FILTER_VALIDATE_INT );
-		$term_id  = absint( $posted ?: filter_input( INPUT_GET, 'tag_ID', FILTER_VALIDATE_INT ) );
-		$is_field = fn( array $args, int|string $key ): bool => static::can_edit_field( (string) $key, $args, $term_id );
-
+		// All meta with a field. Which of them the current user can edit is checked where core provides
+		// the term's ID: when the edit form is rendered and when its values are stored.
 		$this->screen  = $screen;
-		$this->fields  = array_filter( $meta_keys, $is_field, ARRAY_FILTER_USE_BOTH );
+		$this->fields  = array_filter( $meta_keys, [ static::class, 'has_field_type' ] );
 		$this->columns = array_filter( $meta_keys, [ Utils::class, 'has_column' ] );
 
 		// Sort fields by priority.
@@ -330,17 +327,15 @@ class Term_Fields extends Base_Sections {
 			// stored when it's the form's: the added term, or the edited term's ID. A quick edit has neither.
 			add_action( "created_{$this->screen->taxonomy}", function ( int $term_id, int $tt_id, array $args ): void {
 				if ( isset( $args['action'] ) && 'add-tag' === $args['action'] ) {
-					// Verifies the nonce of core's Add New Term form.
-					check_admin_referer( 'add-tag', '_wpnonce_add-tag' );
-					$this->store_values( $term_id );
+					// The nonce of core's Add New Term form, verified before anything is read or stored.
+					$this->store_values( $term_id, 'add-tag', '_wpnonce_add-tag' );
 				}
 			}, 10, 3 );
 
 			add_action( "edited_{$this->screen->taxonomy}", function ( int $term_id, int $tt_id, array $args ): void {
 				if ( isset( $args['tag_ID'] ) && absint( $args['tag_ID'] ) === $term_id ) {
-					// Verifies the nonce of core's Edit Term form.
-					check_admin_referer( 'update-tag_' . $term_id );
-					$this->store_values( $term_id );
+					// The nonce of core's Edit Term form, verified before anything is read or stored.
+					$this->store_values( $term_id, 'update-tag_' . $term_id );
 				}
 			}, 10, 3 );
 		}
@@ -349,6 +344,10 @@ class Term_Fields extends Base_Sections {
 		if ( 'term' === $this->screen->base ) {
 			foreach ( static::group_by_section( $this->fields ) as $section_key => $section_args ) {
 				add_action( "{$this->screen->taxonomy}_edit_form_fields", function ( WP_Term $term ) use ( $section_key, $section_args ): void {
+					// The section's fields the current user can edit on the term that core displays.
+					$fields                 = static::resolve_bindings( $this->get_editable_fields( $term->term_id ) );
+					$section_args['fields'] = array_intersect_key( $fields, $section_args['fields'] );
+
 					// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped where the markup is built, see Render.
 					echo static::render_edit_term_section_fields( (string) $section_key, $section_args, $term->term_id );
 				}, $section_args['priority'] ?? 10 );
@@ -561,47 +560,34 @@ class Term_Fields extends Base_Sections {
 	/**
 	 * Store term meta values.
 	 *
-	 * @param int $term_id The term ID.
+	 * @param int    $term_id      The term ID.
+	 * @param string $nonce_action The nonce action of core's form.
+	 * @param string $nonce_name   The request name of the nonce.
 	 */
-	public function store_values( int $term_id ): void {
-		// The fields the user can edit on this term. The add term form shows all fields, as the term has no ID yet.
-		$is_field = fn( array $args, int|string $key ): bool => static::can_edit_field( (string) $key, $args, $term_id );
-		$fields   = array_filter( $this->fields, $is_field, ARRAY_FILTER_USE_BOTH );
-
-		// The sanitized values of the fields above. The hooks that call this verify the nonce, see init_fields().
-		$values = static::sanitize_submitted_values( $fields, $this->screen->taxonomy );
-
-		// Ensure unchecked checkboxes, toggles and multiboxes are handled.
-		foreach ( $fields as $meta_key => $args ) {
-			$field_type = Utils::get_field_type( $args );
-
-			if ( in_array( $field_type, [ 'checkbox', 'toggle' ], true ) && empty( $values[ $meta_key ] ) ) {
-				$values[ $meta_key ] = false;
-			} elseif ( 'multibox' === $field_type && empty( $values[ $meta_key ] ) ) {
-				$values[ $meta_key ] = [];
-			}
+	public function store_values( int $term_id, string $nonce_action, string $nonce_name = '_wpnonce' ): void {
+		// Capability: nothing is stored unless the current user can edit the new or modified term.
+		// Bail out early. The capability is also checked for each meta key below.
+		if ( ! current_user_can( 'edit_term', $term_id ) ) {
+			return;
 		}
 
+		// The sanitized submitted values of the fields the current user can edit.
+		// Verifies the core nonce and the current user's edit capability for each single meta key.
+		$values = $this->read_submitted_values( $term_id, $this->screen->taxonomy, $nonce_action, $nonce_name );
+
 		foreach ( $values as $meta_key => $value ) {
-			$args    = $fields[ $meta_key ];
-			$value   = Utils::get_storable_value( $value, $args );
-			$default = get_metadata_default( static::OBJECT_TYPE, $term_id, $meta_key, $args['single'] );
-			$default = sanitize_meta( $meta_key, $default, static::OBJECT_TYPE, $this->screen->taxonomy );
-			$value   = isset( $value ) ? sanitize_meta( $meta_key, $value, static::OBJECT_TYPE, $this->screen->taxonomy ) : $value;
-			$value   = apply_filters( 'peroks_meta_fields_columns/term/store_meta_value', $value, $term_id, $meta_key, $args );
+			$args = $this->fields[ $meta_key ];
 
-			if ( metadata_exists( static::OBJECT_TYPE, $term_id, $meta_key ) ) {
-				$current = get_term_meta( $term_id, $meta_key, $args['single'] );
-				$current = sanitize_meta( $meta_key, $current, static::OBJECT_TYPE, $this->screen->taxonomy );
+			// Converts the submitted strings to the field's type. An empty number, list or date becomes null.
+			$value = Utils::get_storable_value( $value, $args );
+			$value = apply_filters( 'peroks_meta_fields_columns/term/store_meta_value', $value, $term_id, $meta_key, $args );
 
-				// An empty value (null) is deleted too, so the default applies, like after a REST save.
-				if ( is_null( $value ) || $value === $default ) {
-					delete_term_meta( $term_id, wp_slash( $meta_key ) );
-				} elseif ( $value !== $current ) {
-					update_term_meta( $term_id, wp_slash( $meta_key ), wp_slash( $value ) );
-				}
-			} elseif ( isset( $value ) && $value !== $default ) {
-				add_term_meta( $term_id, wp_slash( $meta_key ), wp_slash( $value ), true );
+			if ( is_null( $value ) ) {
+				// Like a REST save: null removes the value, so the default applies.
+				delete_term_meta( $term_id, wp_slash( $meta_key ) );
+			} else {
+				// Core runs the key's own sanitize_callback, if it has one. Other values are already sanitized above.
+				update_term_meta( $term_id, wp_slash( $meta_key ), wp_slash( $value ) );
 			}
 		}
 	}

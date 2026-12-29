@@ -26,5 +26,10 @@ div.focalpoint-field-control {
 		display: flex;
 		gap: 1rem;
 		margin-block-start: 0.5rem;
+
+		/* Core makes number inputs on the Add New Term form nearly as wide as their label, which wraps the unit. */
+		input {
+			inline-size: 4.5em;
+		}
 	}
 }
