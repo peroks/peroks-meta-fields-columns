@@ -1028,11 +1028,11 @@ add_filter( 'register_meta_args', function ( array $args, array $defaults, strin
 
 #### Other filters
 
-| Hook                                               | Description                                                                                                |
-| :------------------------------------------------- | :--------------------------------------------------------------------------------------------------------- |
-| `peroks_meta_fields_columns/term/store_meta_value` | Filter a term meta value just before it is saved. Receives `$value, $term_id, $meta_key, $args`.           |
-| `peroks_meta_fields_columns/user/store_meta_value` | Filter a user meta value just before it is saved. Receives `$value, $user_id, $meta_key, $args`.           |
-| `peroks_meta_fields_columns/separator`             | Filter the separator used to split or join string/array values. Receives `$separator, $field_type, $args`. |
+| Hook                                               | Description                                                                                                                                     |
+| :------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `peroks_meta_fields_columns/term/store_meta_value` | Filter a term meta value before it is saved. A key's `sanitize_callback` runs after this filter. Receives `$value, $term_id, $meta_key, $args`. |
+| `peroks_meta_fields_columns/user/store_meta_value` | Filter a user meta value before it is saved. A key's `sanitize_callback` runs after this filter. Receives `$value, $user_id, $meta_key, $args`. |
+| `peroks_meta_fields_columns/separator`             | Filter the separator used to split or join string/array values. Receives `$separator, $field_type, $args`.                                      |
 
 ### JavaScript filters
 

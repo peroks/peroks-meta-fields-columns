@@ -119,14 +119,15 @@ abstract class Base_Fields {
 	 * @return array The sanitized values, keyed by meta key.
 	 */
 	protected function read_submitted_values( int $object_id, string $subtype, string $nonce_action, string $nonce_name = '_wpnonce' ): array {
-		// Capability: we only read and sanitize values here. Nothing is stored. The capability has already been checked
-		// before this function is called in Term_Fields::store_values() and User_Fields::store_values().
-		// Nonce: terminates the request unless it carries the nonce of core's form.
+		// We only read and sanitize values here. Nothing is stored.
+		// User capability: already checked in Term_Fields::store_values() and User_Fields::store_values().
+		// Nonce: terminates the request unless it carries the core nonce.
 		check_admin_referer( $nonce_action, $nonce_name );
-
 		$object_type = static::OBJECT_TYPE;
-		$fields      = $this->get_editable_fields( $object_id );
-		$values      = [];
+
+		// Meta capability: we only read the fields the current user can edit, checked per meta key.
+		$fields = $this->get_editable_fields( $object_id );
+		$values = [];
 
 		foreach ( $fields as $key => $args ) {
 			$field_type   = Utils::get_field_type( $args );

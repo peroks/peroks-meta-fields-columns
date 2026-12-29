@@ -458,28 +458,33 @@ class User_Fields extends Base_Sections {
 			return;
 		}
 
-		// The sanitized submitted values of the fields the current user can edit. Verifies the nonce of core's profile form.
+		// The sanitized submitted values of the fields the current user can edit. Verifies the core nonce.
 		$values = $this->read_submitted_values( $user_id, '', 'update-user_' . $user_id );
 
 		foreach ( $values as $meta_key => $value ) {
-			$args    = $this->fields[ $meta_key ];
-			$value   = Utils::get_storable_value( $value, $args );
+			$args  = $this->fields[ $meta_key ];
+			$value = Utils::get_storable_value( $value, $args );
+			$value = apply_filters( 'peroks_meta_fields_columns/user/store_meta_value', $value, $user_id, $meta_key, $args );
+
+			// The sanitized copy is only compared. Core sanitizes the value when it is stored.
+			$sanitized = isset( $value ) ? sanitize_meta( $meta_key, $value, static::OBJECT_TYPE ) : null;
+
+			// The default value is only compared.
 			$default = get_metadata_default( static::OBJECT_TYPE, $user_id, $meta_key, $args['single'] );
 			$default = sanitize_meta( $meta_key, $default, static::OBJECT_TYPE );
-			$value   = isset( $value ) ? sanitize_meta( $meta_key, $value, static::OBJECT_TYPE ) : $value;
-			$value   = apply_filters( 'peroks_meta_fields_columns/user/store_meta_value', $value, $user_id, $meta_key, $args );
 
 			if ( metadata_exists( static::OBJECT_TYPE, $user_id, $meta_key ) ) {
-				$current = get_user_meta( $user_id, $meta_key, $args['single'] );
+				// The currently stored value is only compared.
+				$current = get_metadata( static::OBJECT_TYPE, $user_id, $meta_key, $args['single'] );
 				$current = sanitize_meta( $meta_key, $current, static::OBJECT_TYPE );
 
-				// An empty value (null) is deleted too, so the default applies, like after a REST save.
-				if ( is_null( $value ) || $value === $default ) {
+				// A null or default value is deleted, so the default applies, like after a REST save.
+				if ( is_null( $sanitized ) || $sanitized === $default ) {
 					delete_user_meta( $user_id, wp_slash( $meta_key ) );
-				} elseif ( $value !== $current ) {
+				} elseif ( $sanitized !== $current ) {
 					update_user_meta( $user_id, wp_slash( $meta_key ), wp_slash( $value ) );
 				}
-			} elseif ( isset( $value ) && $value !== $default ) {
+			} elseif ( isset( $sanitized ) && $sanitized !== $default ) {
 				add_user_meta( $user_id, wp_slash( $meta_key ), wp_slash( $value ), true );
 			}
 		}
