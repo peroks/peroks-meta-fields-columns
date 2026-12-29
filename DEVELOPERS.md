@@ -7,7 +7,8 @@ how to use it in the WordPress admin, without any code.
 
 - [Meta definitions](#meta-definitions): abilities, capability and stored version
 - [Registering fields](#registering-fields): post meta, term meta, user meta, settings and setting pages
-- [Security and sanitizing](#security-and-sanitizing): security callbacks, recommended args per field type, conversion
+- [Security and sanitizing](#security-and-sanitizing): security callbacks, locked keys, recommended args per field type,
+  conversion
 - [Configuring fields](#configuring-fields): properties, sections, field types, bindings, classic admin and block editor
 - [Custom field types](#custom-field-types): classic admin (PHP) and block editor (React)
 - [Hooks](#hooks): actions, PHP filters, JavaScript filters
@@ -202,13 +203,37 @@ own, so set the callbacks that decide what a valid value is and who may change i
       for a super admin on a multisite.
     - A callback replaces that rule and gets the decision in `$allowed`, which is false for a protected key, so start
       with `$allowed &&` to keep a protected key protected. A key whose callback returns false can't be edited either.
-    - The block editor sends every post meta key once one of them is edited, and core refuses the whole save if the user
-      can't edit one that has no stored value. The plugin leaves out of a REST post save the keys the user can't edit
-      that are sent back unchanged. A changed value is still refused.
     - The Add New Term form is the exception: it shows every field, but saves only those the user can edit.
+    - **Known WordPress issue:** restricting a post meta key can make the block editor show "Updating failed" to users
+      who can't edit it, see [Locked keys in the block editor](#locked-keys-in-the-block-editor).
 - **Settings** have no `auth_callback`. Who can save them is the capability of the setting page, `manage_options` by
   default, see [Settings and setting pages](#settings-and-setting-pages). A page you register yourself needs core's
   `option_page_capability_{$option_page}` filter to let anyone below `manage_options` save.
+
+### Locked keys in the block editor
+
+Once one post meta key is edited, the block editor sends all of them. WordPress refuses a key the user can't edit,
+unless it has a single value that is already stored and comes back unchanged. The save then shows "Updating failed". The
+post and the other meta keys are saved by then, but what WordPress does after the meta, such as the
+`wp_after_insert_post` action, is skipped. This is WordPress core behaviour
+([Trac #48426](https://core.trac.wordpress.org/ticket/48426)), which the plugin doesn't change. It hits:
+
+- a locked key without a stored value, also when it has a registered default,
+- every locked key with `'single' => false`,
+- a stored value that comes back different, for example a boolean stored as `'0'`.
+
+Until WordPress fixes it, restrict only single-value keys, and give each a stored value: its registered default, or else
+an empty value of its type (`''`, `0` or `false`).
+
+```php
+// Gives the locked key a stored value, which the block editor sends back unchanged.
+add_action( 'save_post_my-post-type', function ( int $post_id ): void {
+	add_post_meta( $post_id, 'my_text', '', true ); // The registered default, if the key has one.
+} );
+```
+
+WordPress runs this before it checks the meta, so existing posts are covered on their next save. A boolean already
+stored as `'0'` has to be changed to `false`.
 
 ### Recommended args per field type
 
@@ -301,9 +326,9 @@ it comes from the field type's `get_schema` callback, see [Classic admin (PHP)](
 | date, datetime  | `string`             | `format: date-time`                             |
 | time            | `string`             | a `pattern` for `H:i` (core has no time format) |
 
-**Convert stored values first.** If you register a stricter `show_in_rest.schema`: the block editor sends all post meta
-on every save, and REST validates each value against its schema. A stored value that doesn't match it, i.e. an older
-date format or an option that no longer exists, blocks every save of that post ("Updating failed"). Convert or delete
+**Convert stored values first.** If you register a stricter `show_in_rest.schema`: once one post meta key is edited, the
+block editor sends all of them, and REST validates each value against its schema. A stored value that doesn't match it,
+i.e. an older date format or an option that no longer exists, then fails the save ("Updating failed"). Convert or delete
 such values before you register the schema.
 
 On setting screens, the conversion runs in `sanitize_option_{$option}` at priority 5, before the `sanitize_callback`.
