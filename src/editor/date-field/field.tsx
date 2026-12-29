@@ -20,6 +20,10 @@ export default function Field(props: FieldProps): Element {
 	const { baseProps, metaArgs, metaKey, postMeta, setPostMeta } = props;
 	const options = (metaArgs.field.attributes ?? {}) as ComponentProps<typeof DatePicker>;
 	const { startOfWeek = 1 } = options;
+	const stored = Convert.toString(postMeta[metaKey], metaArgs.field.separator);
+
+	// The picker crashes the editor on a string that Date can't read, so only a readable one is passed on.
+	const currentDate = Number.isFinite(Date.parse(stored)) ? stored : undefined;
 
 	// The picker keeps the time of the current value (YYYY-MM-DDTHH:mm:ss). Like <input type="date">, the field emits
 	// only the date, and the schema conversion adds the time for the stored format.
@@ -27,11 +31,7 @@ export default function Field(props: FieldProps): Element {
 
 	return (
 		<BaseFieldset baseProps={baseProps}>
-			<DatePicker
-				currentDate={Convert.toString(postMeta[metaKey], metaArgs.field.separator)}
-				onChange={onDateChange}
-				startOfWeek={startOfWeek}
-			/>
+			<DatePicker currentDate={currentDate} onChange={onDateChange} startOfWeek={startOfWeek} />
 		</BaseFieldset>
 	);
 }
