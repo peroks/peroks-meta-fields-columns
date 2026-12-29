@@ -253,18 +253,20 @@ Term and user screens first read only their fields from the form. When a meta ke
 submitted string is sanitized by its field type, and tags are stripped like core does for its own fields on these
 screens:
 
-| Field type                      | Sanitized with                                                  |
-| :------------------------------ | :-------------------------------------------------------------- |
-| richtext                        | `wp_kses_post()`, unless the user has `unfiltered_html`         |
-| email, url                      | `sanitize_email()`, `esc_url_raw()`                             |
-| color, media                    | `Convert::to_color()`, `Convert::to_media()`                    |
-| color-palette, gradient-palette | `sanitize_html_class()`                                         |
-| password                        | Only checked for valid UTF-8                                    |
-| all other field types           | `sanitize_textarea_field()`, which keeps line breaks and spaces |
+| Field type                      | Sanitized with                                                       |
+| :------------------------------ | :------------------------------------------------------------------- |
+| richtext                        | `wp_kses_post()`, unless the user has `unfiltered_html`              |
+| email, url                      | `sanitize_email()`, `esc_url_raw()`                                  |
+| color, media                    | `Convert::to_color()`, `Convert::to_media()`                         |
+| color-palette, gradient-palette | `sanitize_html_class()`                                              |
+| password                        | Only checked for valid UTF-8                                         |
+| textarea, list, custom types    | `sanitize_textarea_field()`, which keeps line breaks and spaces      |
+| all other field types           | `sanitize_text_field()`, which also collapses spaces and line breaks |
 
 A key with a `sanitize_callback` is only checked for valid UTF-8 here: your callback decides. A custom field type that
-submits markup needs one. A meta key made on the meta definition screen gets a `sanitize_callback` with the same rules,
-except that single-line fields such as text use `sanitize_text_field()`, which also collapses spaces and line breaks.
+submits markup needs one. A meta key made on the meta definition screen gets its own `sanitize_callback`.
+
+A multibox and a custom field type may submit an array, and each item is sanitized on its own.
 
 1. **Conversion (the plugin):** `Convert::to_schema()` changes the submitted value to the shape of the field's schema.
    It doesn't fix invalid content.

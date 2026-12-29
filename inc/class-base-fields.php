@@ -109,7 +109,7 @@ abstract class Base_Fields {
 	 * anything is read, and only the fields whose meta key the current user can edit are read.
 	 *
 	 * An unticked checkbox, toggle or multibox isn't submitted, and is false or empty. Any other field that isn't
-	 * submitted is left out. Each item of an array value, i.e. a multibox, is sanitized on its own.
+	 * submitted is left out.
 	 *
 	 * @param int    $object_id    The ID of the user or term being saved.
 	 * @param string $subtype      The object subtype, i.e. the taxonomy, or an empty string for none.
@@ -119,7 +119,7 @@ abstract class Base_Fields {
 	 * @return array The sanitized values, keyed by meta key.
 	 */
 	protected function read_submitted_values( int $object_id, string $subtype, string $nonce_action, string $nonce_name = '_wpnonce' ): array {
-		// Capability: we only read and sanitize values here, nothing is stored. The capability has already been checked
+		// Capability: we only read and sanitize values here. Nothing is stored. The capability has already been checked
 		// before this function is called in Term_Fields::store_values() and User_Fields::store_values().
 		// Nonce: terminates the request unless it carries the nonce of core's form.
 		check_admin_referer( $nonce_action, $nonce_name );
@@ -129,50 +129,70 @@ abstract class Base_Fields {
 		$values      = [];
 
 		foreach ( $fields as $key => $args ) {
-			$field_type = Utils::get_field_type( $args );
+			$field_type   = Utils::get_field_type( $args );
+			$has_callback = has_filter( "sanitize_{$object_type}_meta_{$key}" );
+			$has_callback = $has_callback || has_filter( "sanitize_{$object_type}_meta_{$key}_for_{$subtype}" );
 
-			// An unticked checkbox or toggle isn't submitted.
-			if ( in_array( $field_type, [ 'checkbox', 'toggle' ], true ) && empty( $_POST[ $key ] ) ) {
-				$values[ $key ] = false;
-				continue;
-			}
-
-			// A multibox with nothing ticked isn't submitted either.
-			if ( 'multibox' === $field_type && empty( $_POST[ $key ] ) ) {
-				$values[ $key ] = [];
-				continue;
-			}
-
-			// Any other field that isn't submitted is left out.
-			if ( ! isset( $_POST[ $key ] ) ) {
-				continue;
-			}
-
-			$has_callback  = has_filter( "sanitize_{$object_type}_meta_{$key}" );
-			$has_callback  = $has_callback || has_filter( "sanitize_{$object_type}_meta_{$key}_for_{$subtype}" );
-			$is_unfiltered = 'richtext' === $field_type && current_user_can( 'unfiltered_html' );
-
-			// Some values are preserved and only checked for valid UTF-8. A meta key with its own sanitize_callback is
-			// sanitized by core when it is stored, see sanitize_meta(). Rich text from a user with the unfiltered_html
-			// capability is kept as typed, like post content. A password is kept as typed, like core's user password.
-			if ( $has_callback || $is_unfiltered || 'password' === $field_type ) {
-				// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Kept as typed, see above.
+			if ( $has_callback && isset( $_POST[ $key ] ) ) {
+				// A meta key with its own sanitize_callback is only checked for valid UTF-8 here. Core runs the callback
+				// when the value is stored with add_metadata() or update_metadata(). map_deep() checks each item of an array.
+				// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 				$values[ $key ] = map_deep( wp_unslash( $_POST[ $key ] ), 'wp_check_invalid_utf8' );
 				continue;
 			}
 
-			// map_deep() runs the field type's function on a string, or on each item of an array. A hand-made request can
-			// send an array to any field, so every item is sanitized and validated like a single value.
+			if ( 'multibox' === $field_type ) {
+				// A multibox submits an array, or nothing when no box is ticked. map_deep() sanitizes each item.
+				$values[ $key ] = map_deep( wp_unslash( $_POST[ $key ] ?? [] ), 'sanitize_text_field' );
+				continue;
+			}
+
+			if ( in_array( $field_type, [ 'checkbox', 'toggle' ], true ) && empty( $_POST[ $key ] ) ) {
+				// An unticked checkbox or toggle isn't submitted.
+				$values[ $key ] = false;
+				continue;
+			}
+
+			if ( ! isset( $_POST[ $key ] ) ) {
+				// Any other field that isn't submitted is left out.
+				continue;
+			}
+
+			if ( 'richtext' === $field_type && current_user_can( 'unfiltered_html' ) ) {
+				// Rich text from a user with the unfiltered_html capability is preserved, like post content.
+				// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+				$values[ $key ] = wp_check_invalid_utf8( (string) wp_unslash( $_POST[ $key ] ) );
+				continue;
+			}
+
+			// Every other value is sanitized by its field type. The default is for custom field types. A hand-made request
+			// can send an array to any field, so the value of a built-in type is cast to a string.
 			$values[ $key ] = match ( $field_type ) {
-				// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized by Convert::to_color().
-				'color'            => map_deep( wp_unslash( $_POST[ $key ] ), [ Convert::class, 'to_color' ] ),
-				'color-palette',
-				'gradient-palette' => map_deep( wp_unslash( $_POST[ $key ] ), 'sanitize_html_class' ),
-				'email'            => map_deep( wp_unslash( $_POST[ $key ] ), 'sanitize_email' ),
+				'checkbox'         => sanitize_text_field( (string) wp_unslash( $_POST[ $key ] ) ),
+				'color'            => Convert::to_color( sanitize_text_field( (string) wp_unslash( $_POST[ $key ] ) ) ),
+				'color-palette'    => sanitize_html_class( (string) wp_unslash( $_POST[ $key ] ) ),
+				'date'             => sanitize_text_field( (string) wp_unslash( $_POST[ $key ] ) ),
+				'datetime'         => sanitize_text_field( (string) wp_unslash( $_POST[ $key ] ) ),
+				'dropdown'         => sanitize_text_field( (string) wp_unslash( $_POST[ $key ] ) ),
+				'email'            => sanitize_email( (string) wp_unslash( $_POST[ $key ] ) ),
+				'focalpoint'       => sanitize_text_field( (string) wp_unslash( $_POST[ $key ] ) ),
+				'gradient-palette' => sanitize_html_class( (string) wp_unslash( $_POST[ $key ] ) ),
+				'list'             => sanitize_textarea_field( (string) wp_unslash( $_POST[ $key ] ) ),
 				// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized by Convert::to_media().
-				'media'            => map_deep( wp_unslash( $_POST[ $key ] ), [ Convert::class, 'to_media' ] ),
-				'richtext'         => map_deep( wp_unslash( $_POST[ $key ] ), 'wp_kses_post' ),
-				'url'              => map_deep( wp_unslash( $_POST[ $key ] ), 'esc_url_raw' ),
+				'media'            => Convert::to_media( (string) wp_unslash( $_POST[ $key ] ) ),
+				'number'           => sanitize_text_field( (string) wp_unslash( $_POST[ $key ] ) ),
+				// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Preserved, like core's user password.
+				'password'         => wp_check_invalid_utf8( (string) wp_unslash( $_POST[ $key ] ) ),
+				'post-picker'      => sanitize_text_field( (string) wp_unslash( $_POST[ $key ] ) ),
+				'post-selector'    => sanitize_text_field( (string) wp_unslash( $_POST[ $key ] ) ),
+				'radio'            => sanitize_text_field( (string) wp_unslash( $_POST[ $key ] ) ),
+				'richtext'         => wp_kses_post( (string) wp_unslash( $_POST[ $key ] ) ),
+				'tel'              => sanitize_text_field( (string) wp_unslash( $_POST[ $key ] ) ),
+				'text'             => sanitize_text_field( (string) wp_unslash( $_POST[ $key ] ) ),
+				'textarea'         => sanitize_textarea_field( (string) wp_unslash( $_POST[ $key ] ) ),
+				'time'             => sanitize_text_field( (string) wp_unslash( $_POST[ $key ] ) ),
+				'toggle'           => sanitize_text_field( (string) wp_unslash( $_POST[ $key ] ) ),
+				'url'              => esc_url_raw( (string) wp_unslash( $_POST[ $key ] ) ),
 				default            => map_deep( wp_unslash( $_POST[ $key ] ), 'sanitize_textarea_field' ),
 			};
 		}
