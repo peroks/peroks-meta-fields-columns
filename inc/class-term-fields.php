@@ -566,6 +566,7 @@ class Term_Fields extends Base_Sections {
 	 */
 	public function store_values( int $term_id, string $nonce_action, string $nonce_name = '_wpnonce' ): void {
 		// Capability: nothing is stored unless the current user can edit the new or modified term.
+		// Bail out early. The capability is also checked for each meta key below.
 		if ( ! current_user_can( 'edit_term', $term_id ) ) {
 			return;
 		}
@@ -575,32 +576,18 @@ class Term_Fields extends Base_Sections {
 		$values = $this->read_submitted_values( $term_id, $this->screen->taxonomy, $nonce_action, $nonce_name );
 
 		foreach ( $values as $meta_key => $value ) {
-			$args  = $this->fields[ $meta_key ];
+			$args = $this->fields[ $meta_key ];
+
+			// Converts the submitted strings to the field's type. An empty number, list or date becomes null.
 			$value = Utils::get_storable_value( $value, $args );
 			$value = apply_filters( 'peroks_meta_fields_columns/term/store_meta_value', $value, $term_id, $meta_key, $args );
 
-			// The sanitized copy and the default are only compared. Core sanitizes the value when it is stored.
-			$sanitized = isset( $value ) ? sanitize_meta( $meta_key, $value, static::OBJECT_TYPE, $this->screen->taxonomy ) : null;
-			$default   = get_metadata_default( static::OBJECT_TYPE, $term_id, $meta_key, $args['single'] );
-
-			if ( array_key_exists( 'default', $args ) ) {
-				// Only a registered default. Sanitizing the empty one could change it.
-				$default = sanitize_meta( $meta_key, $default, static::OBJECT_TYPE, $this->screen->taxonomy );
-			}
-
-			if ( metadata_exists( static::OBJECT_TYPE, $term_id, $meta_key ) ) {
-				// The currently stored value is only compared.
-				$current = get_metadata( static::OBJECT_TYPE, $term_id, $meta_key, $args['single'] );
-				$current = sanitize_meta( $meta_key, $current, static::OBJECT_TYPE, $this->screen->taxonomy );
-
-				// A null or default value is deleted, so the default applies.
-				if ( is_null( $sanitized ) || $sanitized === $default ) {
-					delete_term_meta( $term_id, wp_slash( $meta_key ) );
-				} elseif ( $sanitized !== $current ) {
-					update_term_meta( $term_id, wp_slash( $meta_key ), wp_slash( $value ) );
-				}
-			} elseif ( isset( $sanitized ) && $sanitized !== $default ) {
-				add_term_meta( $term_id, wp_slash( $meta_key ), wp_slash( $value ), true );
+			if ( is_null( $value ) ) {
+				// Like a REST save: null removes the value, so the default applies.
+				delete_term_meta( $term_id, wp_slash( $meta_key ) );
+			} else {
+				// Core runs the key's own sanitize_callback, if it has one. Other values are already sanitized above.
+				update_term_meta( $term_id, wp_slash( $meta_key ), wp_slash( $value ) );
 			}
 		}
 	}

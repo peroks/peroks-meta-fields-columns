@@ -198,6 +198,7 @@ own, so set the callbacks that decide what a valid value is and who may change i
       for a super admin on a multisite.
     - A callback replaces that rule and gets the decision in `$allowed`, which is false for a protected key, so start
       with `$allowed &&` to keep a protected key protected. A key whose callback returns false can't be edited either.
+    - The Add New Term form is the exception: it shows every field, but saves only those the user can edit.
 - **Settings** have no `auth_callback`. Who can save them is the capability of the setting page, `manage_options` by
   default, see [Settings and setting pages](#settings-and-setting-pages). A page you register yourself needs core's
   `option_page_capability_{$option_page}` filter to let anyone below `manage_options` save.
@@ -278,9 +279,8 @@ A multibox and a custom field type may submit an array, and each item is sanitiz
 2. **Type (core):** `rest_sanitize_value_from_schema()` converts the value to its type, i.e. `"10"` to `10`. The value
    isn't validated on these screens yet: an invalid value, i.e. an option that doesn't exist, is stored as sanitized. In
    the block editor, REST validates it.
-3. **Sanitizing (the developer):** the registered `sanitize_callback` runs last, when the value is stored. On term and
-   user screens it also runs on the default, the new and the current value, to compare them, so up to four times in one
-   save. It must give the same result when it runs on its own output, and have no side effects.
+3. **Sanitizing (the developer):** the registered `sanitize_callback` runs last, when the value is stored. It must give
+   the same result when it runs on its own output, and have no side effects.
 
 **The schema** is the registered `show_in_rest.schema` when there is one. Otherwise, on term, user and setting screens,
 it comes from the field type's `get_schema` callback, see [Classic admin (PHP)](#classic-admin-php). The registered
@@ -311,7 +311,8 @@ Stored formats:
 
 A datetime is a local time in the site's timezone, like in core: a value with a timezone is converted to it.
 
-Give a date, datetime or time `default` in the stored format, otherwise every save stores the default as a value.
+Give a date, datetime or time `default` in the stored format: until a value is saved, reading the meta or setting
+returns the default as you wrote it.
 
 ## Configuring fields
 
