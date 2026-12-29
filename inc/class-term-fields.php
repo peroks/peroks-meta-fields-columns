@@ -579,12 +579,14 @@ class Term_Fields extends Base_Sections {
 			$value = Utils::get_storable_value( $value, $args );
 			$value = apply_filters( 'peroks_meta_fields_columns/term/store_meta_value', $value, $term_id, $meta_key, $args );
 
-			// The sanitized copy is only compared. Core sanitizes the value when it is stored.
+			// The sanitized copy and the default are only compared. Core sanitizes the value when it is stored.
 			$sanitized = isset( $value ) ? sanitize_meta( $meta_key, $value, static::OBJECT_TYPE, $taxonomy ) : null;
+			$default   = get_metadata_default( static::OBJECT_TYPE, $term_id, $meta_key, $args['single'] );
 
-			// The default value is only compared.
-			$default = get_metadata_default( static::OBJECT_TYPE, $term_id, $meta_key, $args['single'] );
-			$default = sanitize_meta( $meta_key, $default, static::OBJECT_TYPE, $taxonomy );
+			if ( array_key_exists( 'default', $args ) ) {
+				// Only a registered default. Sanitizing the empty one could change it.
+				$default = sanitize_meta( $meta_key, $default, static::OBJECT_TYPE, $taxonomy );
+			}
 
 			if ( metadata_exists( static::OBJECT_TYPE, $term_id, $meta_key ) ) {
 				// The currently stored value is only compared.
