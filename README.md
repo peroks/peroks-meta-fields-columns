@@ -173,4 +173,4 @@ the plugin. The source code is at
 
 ## Changelog
 
-Release history is in [CHANGELOG.md](CHANGELOG.md). The same notes are in the Changelog tab on WordPress.org.
+Release history is in [CHANGELOG.md](CHANGELOG.md). A summary is in the Changelog tab on WordPress.org.

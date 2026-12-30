@@ -157,23 +157,25 @@ class Setting_Fields extends Base_Fields {
 			'class'     => Utils::get_field_class( Utils::get_field_type( $args ) ),
 		] );
 
-		// Before the developer's sanitize_callback, which is added with the default priority.
-		add_filter( "sanitize_option_{$key}", function ( mixed $value ) use ( $args ): mixed {
-			return static::prepare_value( $value, $args );
+		// Before the sanitize_callback, which is added with the default priority.
+		add_filter( "sanitize_option_{$key}", function ( mixed $value ) use ( $key, $args ): mixed {
+			return static::prepare_value( $value, $key, $args );
 		}, 5 );
 	}
 
 	/**
-	 * Converts a setting value before it's stored, like a REST save of post meta.
+	 * Validates and converts a setting value before it's stored, like a REST save of post meta.
 	 *
-	 * An empty value (null) becomes the registered default.
+	 * An empty value (null) becomes the registered default. An invalid value keeps the current one and adds a settings
+	 * error, like core's sanitize_option() does.
 	 *
-	 * @param mixed $value The submitted value.
-	 * @param array $args The setting arguments.
+	 * @param mixed  $value The submitted value.
+	 * @param string $key The setting key (option name).
+	 * @param array  $args The setting arguments.
 	 *
 	 * @return mixed The value to store.
 	 */
-	protected static function prepare_value( mixed $value, array $args ): mixed {
+	protected static function prepare_value( mixed $value, string $key, array $args ): mixed {
 		// An unticked checkbox, toggle or multibox isn't submitted, like in read_submitted_values().
 		$value = match ( Utils::get_field_type( $args ) ) {
 			'checkbox',
@@ -181,6 +183,22 @@ class Setting_Fields extends Base_Fields {
 			'multibox'  => $value ?? [],
 			default     => $value,
 		};
-		return Utils::get_storable_value( $value, $args ) ?? $args['default'] ?? null;
+
+		if ( Sanitizer::is_valid_value( $value, $args ) ) {
+			return Sanitizer::get_storable_value( $value, $args ) ?? $args['default'] ?? null;
+		}
+
+		$label   = Utils::get_label( $args ) ?: $key;
+		$message = sprintf(
+			/* translators: %s: The label of a setting field. */
+			__( 'The value of “%s” is not valid, so it was not saved.', 'peroks-meta-fields-columns' ),
+			$label
+		);
+
+		// Core prints the message of a settings error as HTML.
+		add_settings_error( $key, "invalid_{$key}", esc_html( $message ) );
+
+		// An option that was never saved stays empty. Without a default of its own, get_option() would return false.
+		return get_option( $key, $args['default'] ?? '' );
 	}
 }

@@ -190,10 +190,9 @@ class Field_Types {
 	}
 
 	/**
-	 * Gets the REST schema of the value of new meta: the options as an enum, date and time formats and the items of an
-	 * array.
+	 * Gets the REST schema of the value of new meta, i.e. the items of an array or the format of a string.
 	 *
-	 * Array meta without a field is shown as a list.
+	 * Without a field, array meta is shown as a list and a string is a line of text.
 	 *
 	 * @param array      $meta  The meta type and default.
 	 * @param array|null $field The field of the definition.
@@ -201,9 +200,12 @@ class Field_Types {
 	 * @return array The REST schema.
 	 */
 	public static function get_schema( array $meta, array|null $field ): array {
+		$column_type = 'array' === $meta['type'] ? 'list' : 'text';
+		$field_args  = $field ? static::get_field_args( [ 'field' => $field ] ) : [ 'type' => $column_type ];
+
 		return Schema::for_field( [
 			'type'  => $meta['type'],
-			'field' => $field ? static::get_field_args( [ 'field' => $field ] ) : [ 'type' => 'list' ],
+			'field' => $field_args,
 		] );
 	}
 }

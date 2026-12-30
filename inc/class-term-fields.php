@@ -571,22 +571,27 @@ class Term_Fields extends Base_Sections {
 			return;
 		}
 
-		// The sanitized submitted values of the fields the current user can edit.
+		// The submitted values of the fields the current user can edit, not yet validated or sanitized.
 		// Verifies the core nonce and the current user's edit capability for each single meta key.
-		$values = $this->read_submitted_values( $term_id, $this->screen->taxonomy, $nonce_action, $nonce_name );
+		$values = $this->read_submitted_values( $term_id, $nonce_action, $nonce_name );
 
 		foreach ( $values as $meta_key => $value ) {
 			$args = $this->fields[ $meta_key ];
 
+			// Like a REST save, a value the schema refuses isn't stored. The current one stays.
+			if ( ! Sanitizer::is_valid_value( $value, $args ) ) {
+				continue;
+			}
+
 			// Converts the submitted strings to the field's type. An empty number, list or date becomes null.
-			$value = Utils::get_storable_value( $value, $args );
+			$value = Sanitizer::get_storable_value( $value, $args );
 			$value = apply_filters( 'peroks_meta_fields_columns/term/store_meta_value', $value, $term_id, $meta_key, $args );
 
 			if ( is_null( $value ) ) {
 				// Like a REST save: null removes the value, so the default applies.
 				delete_term_meta( $term_id, wp_slash( $meta_key ) );
 			} else {
-				// Core runs the key's own sanitize_callback, if it has one. Other values are already sanitized above.
+				// Core sanitizes the value with the key's sanitize_callback, see Sanitizer.
 				update_term_meta( $term_id, wp_slash( $meta_key ), wp_slash( $value ) );
 			}
 		}

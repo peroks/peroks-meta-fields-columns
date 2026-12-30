@@ -12,7 +12,11 @@ PHP 8.2+, WordPress 6.9+ (Abilities API). See DEVELOPERS.md for the public API a
   the site offers (registered meta keys, post types, taxonomies, field types). `Registry` adds the `field` and `column`
   of a definition to the args of a meta key through the `register_meta_args` filter (code wins: only where the
   registration has none) and registers new meta on `init` at priority 25, after meta registered by code. It adds neither
-  hook when there are no definitions. A definition only holds data: sanitize and auth callbacks come from `Sanitizers`.
+  hook when there are no definitions. A definition only holds data: `Registry` picks its callbacks.
+- `Sanitizer` (`inc/class-sanitizer.php`) gives every meta key and setting with a field and no `sanitize_callback` one
+  that converts and sanitizes by the schema of the field type (`Schema`, the string `format` says how), and adds that
+  schema to arrays and objects in the REST API. Don't add REST rules to other types: see Trac #66377. The screens
+  validate and convert with its static methods.
 - The meta definition screen (`Admin`) runs through abilities (`inc/admin/class-abilities.php`), which only map their
   input to `Definitions`, `Catalog` and `Settings`. The React app (`src/admin`) calls them through core's
   `/wp-abilities/v1` REST routes. They are also open to AI tools through the MCP Adapter (`meta.mcp.public`).

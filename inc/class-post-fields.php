@@ -299,7 +299,7 @@ class Post_Fields extends Base_Sections {
 
 				// The editor renders the description as HTML, like the classic screens.
 				$args['description'] = Utils::kses_description( Utils::get_description( $args ) );
-				$args['schema']      = Schema::for_editor( $schema );
+				$args['schema']      = Schema::add_accepts_empty( $schema );
 
 				// The attributes are HTML attributes, like on the classic screens: the editor gets them as React props.
 				if ( isset( $args['field']['attributes'] ) ) {

@@ -4,7 +4,7 @@ Tags: custom fields, post meta, term meta, user meta, admin columns
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 2.0.0
+Stable tag: 2.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -104,7 +104,7 @@ The meta key must be registered with `show_in_rest`, and you must be allowed to 
 
 = Does the plugin sanitize values or check permissions? =
 
-A post, term or user meta field is only shown to a user who may edit it, but a column shows its value to everyone who can see the list. For a meta key you define on the meta definition screen the plugin registers a sanitize callback that matches the field type, and a check that the user may edit the post, term or user. For meta and settings you register in code the rules are yours: register a `sanitize_callback` for every meta key and setting, and an `auth_callback` to restrict who can edit a meta key. Without a `sanitize_callback`, term and user screens sanitize a value by its field type. A setting page can be saved by users with its `capability`, `manage_options` by default.
+The value of every field is sanitized by its field type, and the term, user and setting screens don't save an invalid one, i.e. a wrong email address. A meta key or setting you register in code with its own `sanitize_callback` uses that instead. A post, term or user meta field is only shown to a user who may edit it, but a column shows its value to everyone who can see the list. For a meta key you define on the meta definition screen the plugin also checks that the user may edit the post, term or user. For meta you register in code, register an `auth_callback` to restrict who can edit a key. A setting page can be saved by users with its `capability`, `manage_options` by default.
 
 == Screenshots ==
 
@@ -116,6 +116,17 @@ A post, term or user meta field is only shown to a user who may edit it, but a c
 
 == Changelog ==
 
+= 2.1.0 =
+* Every field without a `sanitize_callback` of its own is sanitized by its field type, whether it is saved from a screen, the block editor, the REST API or code.
+* The term, user and setting screens don't save an invalid value.
+* An empty dropdown or radio choice on the term and user screens is now saved as empty, as core does, so a registered default no longer returns.
+* Fixed: a date, time, radio or dropdown field without a default could make the block editor show "Updating failed".
+
 = 2.0.0 =
 * Initial public release, numbered 2.0.0 because it follows a private 1.x plugin.
 * Settings > Peroks Meta Fields and Columns: add fields and columns to post, term and user meta, with import and export of the definitions.
+
+== Upgrade Notice ==
+
+= 2.1.0 =
+Code that saves a field's value, i.e. with `update_post_meta()`, now gets it converted and sanitized. Register your own `sanitize_callback` for a key that stores something else, i.e. markup in a text field.

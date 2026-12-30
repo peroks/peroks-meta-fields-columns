@@ -98,14 +98,15 @@ class Render {
 	 * assets only load on admin pages with that field type, like the assets of a block.
 	 * Built-in and custom controls work the same way: each loads its own script and
 	 * style, built from `src/classic/{type}-field-control/`, and WordPress assets such
-	 * as the media library. A control that takes part in bindings lists the
+	 * as the media library. A control whose script listens to the bindings lists the
 	 * `peroks-meta-fields-columns-classic` script as a dependency, which is registered before
 	 * the callback runs, see register_assets().
 	 *
-	 * A field control's optional 'get_schema' callback returns the REST schema of the
-	 * field's value for the given meta or setting args, i.e. the options as an enum.
-	 * Term, user and setting saves convert the value with it, unless a show_in_rest
-	 * schema is registered. The registered type always wins.
+	 * A field control's optional 'get_schema' callback returns a fragment of core's
+	 * REST schema for the field's value, given the meta or setting args, i.e. the items
+	 * of an array or the format of a string. The screens validate a value by it, and the plugin's
+	 * sanitize callback converts and sanitizes by it. A registered show_in_rest schema
+	 * wins over it, and the registered type always wins.
 	 *
 	 * @return array The supported field control keyed by field type.
 	 */
@@ -114,42 +115,51 @@ class Render {
 			'text'             => [
 				'name'           => __( 'Text', 'peroks-meta-fields-columns' ),
 				'render_control' => [ static::class, 'text_control' ],
+				'get_schema'     => [ Schema::class, 'for_text' ],
 			],
 			'tel'              => [
 				'name'           => __( 'Phone', 'peroks-meta-fields-columns' ),
 				'render_control' => [ static::class, 'tel_control' ],
+				'get_schema'     => [ Schema::class, 'for_text' ],
 			],
 			'email'            => [
 				'name'           => __( 'Email', 'peroks-meta-fields-columns' ),
 				'render_control' => [ static::class, 'email_control' ],
+				'get_schema'     => [ Schema::class, 'for_email' ],
 			],
 			'url'              => [
 				'name'           => __( 'URL', 'peroks-meta-fields-columns' ),
 				'render_control' => [ static::class, 'url_control' ],
+				'get_schema'     => [ Schema::class, 'for_url' ],
 			],
 			'password'         => [
 				'name'            => __( 'Password', 'peroks-meta-fields-columns' ),
 				'enqueue_control' => [ static::class, 'password_enqueue' ],
 				'render_control'  => [ static::class, 'password_control' ],
+				'get_schema'      => [ Schema::class, 'for_password' ],
 			],
 			'number'           => [
 				'name'           => __( 'Number', 'peroks-meta-fields-columns' ),
 				'render_control' => [ static::class, 'number_control' ],
+				'get_schema'     => [ Schema::class, 'for_number' ],
 			],
 			'color'            => [
 				'name'            => __( 'Color picker', 'peroks-meta-fields-columns' ),
 				'enqueue_control' => [ static::class, 'color_enqueue' ],
 				'render_control'  => [ static::class, 'color_control' ],
+				'get_schema'      => [ Schema::class, 'for_color' ],
 			],
 			'color-palette'    => [
 				'name'            => __( 'Color palette', 'peroks-meta-fields-columns' ),
 				'enqueue_control' => [ static::class, 'palette_enqueue' ],
 				'render_control'  => [ static::class, 'palette_control' ],
+				'get_schema'      => [ Schema::class, 'for_palette' ],
 			],
 			'gradient-palette' => [
 				'name'            => __( 'Gradient palette', 'peroks-meta-fields-columns' ),
 				'enqueue_control' => [ static::class, 'palette_enqueue' ],
 				'render_control'  => [ static::class, 'palette_control' ],
+				'get_schema'      => [ Schema::class, 'for_palette' ],
 			],
 			'datetime'         => [
 				'name'           => __( 'Date and time', 'peroks-meta-fields-columns' ),
@@ -170,11 +180,13 @@ class Render {
 				'name'            => __( 'Checkbox', 'peroks-meta-fields-columns' ),
 				'enqueue_control' => [ static::class, 'checkbox_enqueue' ],
 				'render_control'  => [ static::class, 'checkbox_control' ],
+				'get_schema'      => [ Schema::class, 'for_text' ],
 			],
 			'toggle'           => [
 				'name'            => __( 'Toggle', 'peroks-meta-fields-columns' ),
 				'enqueue_control' => [ static::class, 'toggle_enqueue' ],
 				'render_control'  => [ static::class, 'checkbox_control' ],
+				'get_schema'      => [ Schema::class, 'for_text' ],
 			],
 			'multibox'         => [
 				'name'            => __( 'Multibox', 'peroks-meta-fields-columns' ),
@@ -186,30 +198,34 @@ class Render {
 				'name'            => __( 'Radio buttons', 'peroks-meta-fields-columns' ),
 				'enqueue_control' => [ static::class, 'radio_enqueue' ],
 				'render_control'  => [ static::class, 'radio_control' ],
-				'get_schema'      => [ Schema::class, 'for_options' ],
+				'get_schema'      => [ Schema::class, 'for_text' ],
 			],
 			'dropdown'         => [
 				'name'           => __( 'Dropdown', 'peroks-meta-fields-columns' ),
 				'render_control' => [ static::class, 'dropdown_control' ],
-				'get_schema'     => [ Schema::class, 'for_options' ],
+				'get_schema'     => [ Schema::class, 'for_text' ],
 			],
 			'post-selector'    => [
 				'name'           => __( 'Post selector', 'peroks-meta-fields-columns' ),
 				'render_control' => [ static::class, 'post_selector_control' ],
+				'get_schema'     => [ Schema::class, 'for_post' ],
 			],
 			'post-picker'      => [
 				'name'            => __( 'Post picker', 'peroks-meta-fields-columns' ),
 				'enqueue_control' => [ static::class, 'post_picker_enqueue' ],
 				'render_control'  => [ static::class, 'post_picker_control' ],
+				'get_schema'      => [ Schema::class, 'for_post' ],
 			],
 			'textarea'         => [
 				'name'           => __( 'Textarea', 'peroks-meta-fields-columns' ),
 				'render_control' => [ static::class, 'textarea_control' ],
+				'get_schema'     => [ Schema::class, 'for_textarea' ],
 			],
 			'richtext'         => [
 				'name'            => __( 'Rich text', 'peroks-meta-fields-columns' ),
 				'enqueue_control' => [ static::class, 'richtext_enqueue' ],
 				'render_control'  => [ static::class, 'richtext_control' ],
+				'get_schema'      => [ Schema::class, 'for_richtext' ],
 			],
 			'list'             => [
 				'name'           => __( 'List', 'peroks-meta-fields-columns' ),
@@ -220,6 +236,7 @@ class Render {
 				'name'            => __( 'Media', 'peroks-meta-fields-columns' ),
 				'enqueue_control' => [ static::class, 'media_enqueue' ],
 				'render_control'  => [ static::class, 'media_control' ],
+				'get_schema'      => [ Schema::class, 'for_media' ],
 				'bindings'        => [ 'focalpoint' ],
 			],
 			'focalpoint'       => [
@@ -1252,7 +1269,7 @@ class Render {
 		}
 
 		// The media types the library is filtered by, i.e. `image/*,video/mp4` is `image` and `video/mp4`.
-		$types = array_map( 'trim', explode( ',', $accept ) );
+		$types = Convert::to_list( $accept );
 		$types = array_map( fn( string $type ): string => str_ends_with( $type, '/*' ) ? substr( $type, 0, -2 ) : $type, $types );
 		$label = match ( join( ',', $types ) ) {
 			'image' => __( 'Select image', 'peroks-meta-fields-columns' ),

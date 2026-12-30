@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.1.0
+
+- Every meta key and setting with a field and no `sanitize_callback` gets one that converts and sanitizes each value by
+  the field type, whether it is saved from a screen, the block editor, the REST API or code.
+- The term, user and setting screens don't store an invalid value. A setting screen says which one it was.
+- An empty dropdown or radio choice on the term and user screens is now saved as empty, as core does, so a registered
+  default no longer returns.
+- Arrays and objects in the REST API get their schema from the field type, so registering one needs no `show_in_rest`
+  schema of its own.
+- For a meta key defined on the meta definition screen, the REST API no longer checks the value against the options, or
+  the format of a date or time.
+- Fixed: a date, time, radio or dropdown field defined on the meta definition screen without a default made the block
+  editor show "Updating failed" on posts where the field had never been saved.
+
+**Upgrade notice:** code that saves a field's value, i.e. with `update_post_meta()`, now gets it converted and
+sanitized. Register your own `sanitize_callback` for a key that stores something else, i.e. markup in a text field.
+
 ## 2.0.0
 
 - Initial public release, numbered 2.0.0 because it follows a private 1.x plugin.

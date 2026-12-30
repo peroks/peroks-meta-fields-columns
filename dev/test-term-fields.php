@@ -71,7 +71,7 @@ function peroks_meta_fields_columns_test_term_meta(): void {
 		],
 	] );
 
-	// Not displayed: the meta key's auth_callback denies everyone.
+	// Only on the Add New Term form, which saves nothing of it: the meta key's auth_callback denies everyone.
 	register_term_meta( 'fields-test-taxonomy', 'peroks_meta_fields_columns_test_no_access', [
 		'type'              => 'string',
 		'label'             => __( 'Text field without access', 'peroks-meta-fields-columns' ),
@@ -85,7 +85,7 @@ function peroks_meta_fields_columns_test_term_meta(): void {
 		],
 	] );
 
-	// Displayed for administrators only.
+	// On the edit term screen displayed for administrators only.
 	register_term_meta( 'fields-test-taxonomy', 'peroks_meta_fields_columns_test_admin_only', [
 		'type'              => 'string',
 		'label'             => __( 'Text field for administrators', 'peroks-meta-fields-columns' ),

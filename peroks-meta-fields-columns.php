@@ -3,7 +3,7 @@
  * Plugin Name:       Peroks Meta Fields and Columns
  * Description:       Display admin fields and table columns for post, term and user meta, both new and existing.
  * Plugin URI:        https://github.com/peroks/peroks-meta-fields-columns
- * Version:           2.0.0
+ * Version:           2.1.0
  * Requires at least: 6.9
  * Requires PHP:      8.2
  * Author:            Peroks
@@ -42,7 +42,7 @@ class Plugin {
 	const FILE = __FILE__;
 
 	/**
-	 * The plugin prefix, Use lowercase and underscores as word separator.
+	 * The plugin prefix. Use lowercase and underscores as word separator.
 	 *
 	 * @var string The plugin prefix (underscore).
 	 */
@@ -68,6 +68,7 @@ class Plugin {
 			__NAMESPACE__ . '\\Utils'          => static::path( 'inc/class-utils.php' ),
 			__NAMESPACE__ . '\\Convert'        => static::path( 'inc/class-convert.php' ),
 			__NAMESPACE__ . '\\Schema'         => static::path( 'inc/class-schema.php' ),
+			__NAMESPACE__ . '\\Sanitizer'      => static::path( 'inc/class-sanitizer.php' ),
 
 			// Rendering built-in fields.
 			__NAMESPACE__ . '\\Render'         => static::path( 'inc/class-render.php' ),
@@ -89,7 +90,6 @@ class Plugin {
 			__NAMESPACE__ . '\\Catalog'        => static::path( 'inc/admin/class-catalog.php' ),
 			__NAMESPACE__ . '\\Definitions'    => static::path( 'inc/admin/class-definitions.php' ),
 			__NAMESPACE__ . '\\Field_Types'    => static::path( 'inc/admin/class-field-types.php' ),
-			__NAMESPACE__ . '\\Sanitizers'     => static::path( 'inc/admin/class-sanitizers.php' ),
 			__NAMESPACE__ . '\\Validator'      => static::path( 'inc/admin/class-validator.php' ),
 			__NAMESPACE__ . '\\Registry'       => static::path( 'inc/admin/class-registry.php' ),
 
@@ -114,6 +114,7 @@ class Plugin {
 	 */
 	protected function run(): void {
 		Setup::instance();
+		Sanitizer::instance();
 		Registry::instance();
 		Abilities::instance();
 
