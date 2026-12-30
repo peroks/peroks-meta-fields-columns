@@ -102,52 +102,6 @@ abstract class Base_Fields {
 	}
 
 	/**
-	 * Verifies the nonce and reads the submitted values of the fields, nothing is stored.
-	 *
-	 * The capability to edit the user or term has already been checked when this function is called, see
-	 * Term_Fields::store_values() and User_Fields::store_values(). Here, the nonce of core's form is verified before
-	 * anything is read, and only the fields whose meta key the current user can edit are read.
-	 *
-	 * An unticked checkbox, toggle or multibox isn't submitted, and is false or empty. Any other field that isn't
-	 * submitted is left out.
-	 *
-	 * @param int    $object_id    The ID of the user or term being saved.
-	 * @param string $nonce_action The nonce action of core's form.
-	 * @param string $nonce_name   The request name of the nonce.
-	 *
-	 * @return array The unslashed values as submitted, keyed by meta key.
-	 */
-	protected function read_submitted_values( int $object_id, string $nonce_action, string $nonce_name = '_wpnonce' ): array {
-		// We only read values here. Nothing is stored, and each value is validated and sanitized before it is.
-		// User capability: already checked in Term_Fields::store_values() and User_Fields::store_values().
-		// Nonce: terminates the request unless it carries the core nonce.
-		check_admin_referer( $nonce_action, $nonce_name );
-
-		// Meta capability: we only read the fields the current user can edit, checked per meta key.
-		$fields = $this->get_editable_fields( $object_id );
-		$values = [];
-
-		foreach ( $fields as $key => $args ) {
-			$field_type = Utils::get_field_type( $args );
-
-			if ( isset( $_POST[ $key ] ) ) {
-				// Only checked for valid UTF-8 here. The schema of the field validates and sanitizes the value when it
-				// is stored. map_deep() checks each item of an array.
-				// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-				$values[ $key ] = map_deep( wp_unslash( $_POST[ $key ] ), 'wp_check_invalid_utf8' );
-			} elseif ( 'multibox' === $field_type ) {
-				// A multibox submits nothing when no box is ticked.
-				$values[ $key ] = [];
-			} elseif ( in_array( $field_type, [ 'checkbox', 'toggle' ], true ) ) {
-				// An unticked checkbox or toggle isn't submitted.
-				$values[ $key ] = false;
-			}
-		}
-
-		return $values;
-	}
-
-	/**
 	 * Resolves the field bindings into binding groups.
 	 *
 	 * A field can bind to another field with the 'bind' property, i.e. a focal

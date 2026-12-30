@@ -105,7 +105,7 @@ class Sanitizer {
 	 * Checks if a submitted value passes the field's schema, the way core checks a value sent over REST.
 	 *
 	 * The value is checked in the schema's shape, i.e. a list's lines as an array. An empty value deletes, so it
-	 * passes.
+	 * passes. Invalid UTF-8 doesn't pass, as the database would refuse it.
 	 *
 	 * @param mixed $value The submitted value.
 	 * @param array $args The meta or setting args.
@@ -113,6 +113,11 @@ class Sanitizer {
 	 * @return bool True if the value can be stored.
 	 */
 	public static function is_valid_value( mixed $value, array $args ): bool {
+		// Check the value for invalid UTF-8.
+		if ( ! static::is_valid_utf8( $value ) ) {
+			return false;
+		}
+
 		$schema = Schema::for_field( $args );
 
 		if ( static::is_preserved_value( $value, $schema ) ) {
@@ -155,6 +160,19 @@ class Sanitizer {
 			return $sanitized instanceof WP_Error ? $value : $sanitized;
 		}
 		return $value;
+	}
+
+	/**
+	 * Checks if a string, or every string in an array, is valid UTF-8. Like core, only on a UTF-8 site.
+	 *
+	 * @param mixed $value The value.
+	 *
+	 * @return bool False if a string is invalid, true otherwise, also for other types.
+	 */
+	protected static function is_valid_utf8( mixed $value ): bool {
+		// Only strings are checked. wp_check_invalid_utf8() would turn i.e. false into an empty string.
+		$check = fn( mixed $item ): mixed => is_string( $item ) ? wp_check_invalid_utf8( $item ) : $item;
+		return map_deep( $value, $check ) === $value;
 	}
 
 	/**

@@ -448,30 +448,47 @@ class User_Fields extends Base_Sections {
 	}
 
 	/**
-	 * Store new or updated user meta values.
+	 * Check capability and nonce, then validate, sanitize and store user meta values.
+	 *
+	 * Every meta key with a field has a sanitize_callback: either registered in code, or added by this plugin
+	 * based on the meta type and field type, see Sanitizer::filter_meta_args().
 	 *
 	 * @param int $user_id The user ID.
 	 */
 	public function store_values( int $user_id ): void {
-		// Capability: nothing is stored unless the current user can edit the user.
-		// Bail out early. The capability is also checked for each meta key below.
+		// User capability: bail out early if the current user can not edit the user being saved. Nothing is
+		// read or stored in that case.
 		if ( ! current_user_can( 'edit_user', $user_id ) ) {
 			return;
 		}
 
-		// The submitted values of the fields the current user can edit, not yet validated or sanitized.
-		// Verifies the core nonce and the current user's edit capability for each single meta key.
-		$values = $this->read_submitted_values( $user_id, 'update-user_' . $user_id );
+		// Nonce: Check the core nonce before unsafe data is read or stored. A failed check terminates the request.
+		check_admin_referer( 'update-user_' . $user_id );
 
-		foreach ( $values as $meta_key => $value ) {
-			$args = $this->fields[ $meta_key ];
-
-			// Like a REST save, a value the schema refuses isn't stored. The current one stays.
-			if ( ! Sanitizer::is_valid_value( $value, $args ) ) {
+		// Iterate over the user meta fields and validate, sanitize and store each submitted value.
+		foreach ( $this->fields as $meta_key => $args ) {
+			// Meta capability: only store fields that the current user can edit.
+			if ( ! current_user_can( 'edit_user_meta', $user_id, $meta_key ) ) {
 				continue;
 			}
 
-			// Converts the submitted strings to the field's type. An empty number, list or date becomes null.
+			// The fallback value when nothing is submitted, i.e. with no checkbox ticked.
+			$fallback = match ( Utils::get_field_type( $args ) ) {
+				'multibox'           => [],
+				'checkbox', 'toggle' => false,
+				default              => null,
+			};
+
+			// This value is validated below and sanitized by the key's sanitize_callback when it's stored.
+			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+			$value = isset( $_POST[ $meta_key ] ) ? wp_unslash( $_POST[ $meta_key ] ) : $fallback;
+
+			// Skip a field with no value to store, or whose value has invalid UTF-8 or fails schema validation.
+			if ( is_null( $value ) || ! Sanitizer::is_valid_value( $value, $args ) ) {
+				continue;
+			}
+
+			// Converts the submitted strings to the field's type. An empty value the type can't hold becomes null.
 			$value = Sanitizer::get_storable_value( $value, $args );
 			$value = apply_filters( 'peroks_meta_fields_columns/user/store_meta_value', $value, $user_id, $meta_key, $args );
 
@@ -479,7 +496,7 @@ class User_Fields extends Base_Sections {
 				// Like a REST save: null removes the value, so the default applies.
 				delete_user_meta( $user_id, wp_slash( $meta_key ) );
 			} else {
-				// Core sanitizes the value with the key's sanitize_callback, see Sanitizer.
+				// Core calls the key's sanitize_callback before storing the value.
 				update_user_meta( $user_id, wp_slash( $meta_key ), wp_slash( $value ) );
 			}
 		}
