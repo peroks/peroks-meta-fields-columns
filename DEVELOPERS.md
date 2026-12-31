@@ -347,10 +347,10 @@ wrote it.
 or datetime with an offset is converted to it, so in Oslo `2026-12-31T23:30:00Z` is stored as `2027-01-01` by a date
 field. Changing the site's timezone leaves stored values as they are.
 
-**Controls.** The classic screens use the browser's own inputs, in the browser's format. The block editor's pickers
-follow the site like core's: a 12 or 24-hour clock from the time format, the order of day, month and year from the
-translation, and the first day of the week. The `is12Hour`, `dateOrder` and `startOfWeek` attributes override them. Both
-store the same formats.
+**Controls.** The classic screens use the browser's own inputs, in the browser's format, and so does the block editor's
+time field. The block editor's date and datetime pickers follow the site like core's: a 12 or 24-hour clock from the
+time format, the order of day, month and year from the translation, and the first day of the week. The `is12Hour`,
+`dateOrder` and `startOfWeek` attributes override them. The classic screens and the block editor store the same formats.
 
 **Seconds.** Picking a day in an empty datetime field in the block editor takes the seconds from the clock, as core does
 for a post date. The classic screens show no seconds, so saving a datetime there sets them to `00`.
@@ -467,7 +467,8 @@ The section args are:
   block editor.
 - **priority** - (int) The display order of the section: lower numbers are displayed first. Default is 10.
 - **open** - (bool) Block editor only: opens the post panel the first time a user sees it. After that, the user's own
-  choice is kept, as for core's panels. Default is `false`, closed like most panels.
+  choice is kept, as for core's panels. On a user's very first visit to the block editor, the panel can stay closed
+  until the next visit. Default is `false`, closed like most panels.
 
 In the block editor, each section is displayed as a collapsible `<PluginDocumentSettingPanel>` panel (roughly the same
 as the `<PanelBody>` component) with the section description (if any) at the top, followed by the fields. Fields without

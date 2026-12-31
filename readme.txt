@@ -12,7 +12,7 @@ Display admin fields and table columns for post, term and user meta, both new an
 
 == Description ==
 
-Edit post, term and user meta on admin screens, and see it in columns you can sort and search, whether the meta key is new or already registered:
+Edit post, term and user meta in the WordPress admin, and see it in columns you can sort and search, whether the meta key is new or already registered:
 
 * **New meta:** Create your own meta keys in the WordPress admin, with a field, a column or both.
 * **Existing meta:** Select meta keys that core, themes or plugins already register, and display them as fields, columns or both.
@@ -24,7 +24,7 @@ Edit post, term and user meta on admin screens, and see it in columns you can so
 
 Go to **Settings > Peroks Meta Fields and Columns**, the meta definition screen, and use **Add new** to add a field, a column or both to post, term or user meta. A definition either
 
-* **uses a meta key that is already registered**: the field and/or column is added, and the registration keeps its own type, sanitizing and permissions, or
+* **uses a meta key that is already registered**: the field and/or column is added, and the registration keeps its own type and permissions. It keeps its own sanitizing too, and a field without one is sanitized by its field type, or
 * **defines a new meta key**: the label, value type and default value are set here, and the plugin registers the key with a sanitize callback that matches the field type, and a check that the user may edit the post, term or user.
 
 Fields and columns apply to the post types or taxonomies you choose. A column can have its own name and position, be sortable and searchable, and be hidden by default. Fields and columns that code defines are listed on the screen too, marked with a lock. You can move the definitions to another site with the import and export tab.
@@ -88,7 +88,7 @@ Yes. Copy the JSON of the definitions or download it as a file on the Import / e
 
 = How are dates and times stored? =
 
-As picked, in the site's time zone and without the zone itself: a date as 2026-09-13, a date and time as 2026-09-13T12:00:00 and a time as 12:00. Changing the site's time zone doesn't change them. The block editor's pickers follow the site's time format and first day of the week, the classic screens the browser's format.
+As picked, in the site's time zone and without the zone itself: a date as 2026-09-13, a date and time as 2026-09-13T12:00:00 and a time as 12:00. Changing the site's time zone doesn't change them. The block editor's date and datetime pickers follow the site's time format and first day of the week. Its time field and the classic screens follow the browser's format.
 
 = Does it work on multisite? =
 
@@ -108,7 +108,7 @@ The meta key must be registered with `show_in_rest`, and you must be allowed to 
 
 = Does the plugin sanitize values or check permissions? =
 
-The value of every field is sanitized by its field type, and the term, user and setting screens don't save an invalid one, i.e. a wrong email address. A meta key or setting you register in code with its own `sanitize_callback` uses that instead. A post, term or user meta field is only shown to a user who may edit it, but a column shows its value to everyone who can see the list. For a meta key you define on the meta definition screen the plugin also checks that the user may edit the post, term or user. For meta you register in code, register an `auth_callback` to restrict who can edit a key. A setting page can be saved by users with its `capability`, `manage_options` by default.
+The value of every field is sanitized by its field type, and the term, user and setting screens don't save an invalid one, i.e. a wrong email address. A meta key or setting you register in code with its own `sanitize_callback` uses that instead. A post, term or user meta field is only shown to a user who may edit it, except on the Add New Term form, which shows every field but saves only those the user may edit. A column shows its value to everyone who can see the list. For a meta key you define on the meta definition screen the plugin also checks that the user may edit the post, term or user. For meta you register in code, register an `auth_callback` to restrict who can edit a key. A setting page can be saved by users with its `capability`, `manage_options` by default.
 
 == Screenshots ==
 
@@ -124,7 +124,7 @@ The value of every field is sanitized by its field type, and the term, user and 
 * Every field without a `sanitize_callback` of its own is sanitized by its field type, whether it is saved from a screen, the block editor, the REST API or code.
 * The term, user and setting screens don't save an invalid value.
 * An empty dropdown or radio choice on the term and user screens is now saved as empty, as core does, so a registered default no longer returns.
-* Fixed: a date, time, radio or dropdown field without a default could make the block editor show "Updating failed".
+* Fixed: a date, time, radio or dropdown field made on the meta definition screen without a default could make the block editor show "Updating failed".
 * Fixed: saving a term, user or setting screen could change a password holding an HTML entity, i.e. `&amp;`.
 * Spaces at either end of a password are removed when it is saved.
 * A date field stores the date alone, i.e. `2026-09-13`.

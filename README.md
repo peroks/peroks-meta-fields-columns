@@ -18,8 +18,8 @@ Display **admin fields** and **table columns** for post, term and user meta, bot
 
 ## Why Peroks Meta Fields and Columns
 
-Edit post, term and user meta on admin screens, and see it in columns you can sort and search, whether the meta key is
-new or already registered:
+Edit post, term and user meta in the WordPress admin, and see it in columns you can sort and search, whether the meta
+key is new or already registered:
 
 - **Ready to use:** Activate it, open **Settings > Peroks Meta Fields and Columns**, and add your first field or column.
 - **New meta:** Create your own meta keys in the WordPress admin, with a field, a column or both.
@@ -46,7 +46,7 @@ already registered, or **Create new meta key**.
 A definition either
 
 - **uses a meta key that is already registered**: the field and/or column is added, and the registration keeps its own
-  type, sanitizing and permissions, or
+  type and permissions. It keeps its own sanitizing too, and a field without one is sanitized by its field type, or
 - **defines a new meta key**: the label, type and default are set here, and the plugin registers the key with a sanitize
   callback that matches the field type, and a check that the user may edit the post, term or user.
 
@@ -68,7 +68,8 @@ Good to know:
   always kept.
 - **Dates and times** are stored as picked, in the site's time zone and without the zone itself: a date as 2026-09-13, a
   date and time as 2026-09-13T12:00:00 and a time as 12:00. Changing the site's time zone doesn't change them. The block
-  editor's pickers follow the site's time format and first day of the week, the classic screens the browser's format.
+  editor's date and datetime pickers follow the site's time format and first day of the week. Its time field and the
+  classic screens follow the browser's format.
 - **Multisite:** Network activation works, and everything is per site, except user fields: user meta is shared by the
   whole network.
 
@@ -98,7 +99,7 @@ The following post meta field types are supported out of the box:
 - gradient-palette - A picker for the gradient presets of the theme (stores a slug)
 - datetime         - A date and time picker field
 - date             - A date picker field
-- time             - A time-of-day picker field (HH:mm, 24-hour)
+- time             - A time-of-day input field (stored as HH:mm, 24-hour)
 - toggle           - A toggle switch field
 - checkbox         - A single checkbox field
 - multibox         - A group of checkboxes
