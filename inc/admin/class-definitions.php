@@ -21,8 +21,7 @@ defined( 'ABSPATH' ) || exit;
  * knows what the site offers: registered meta keys, post types and field types.
  *
  * Each definition stores the version of the plugin that saved it (`plugin_version`), so that later versions can tell the
- * shape of an older one, see `upgrade()`. A definition saved before that has none. The plugin sets it, whatever the
- * input says.
+ * shape of an older one, see `upgrade()`. The plugin sets it, whatever the input says.
  */
 class Definitions {
 	use Singleton;
@@ -119,19 +118,12 @@ class Definitions {
 	 * Upgrades a definition that was stored or exported by an older version of the plugin to the current shape.
 	 *
 	 * Add a step for each change of the shape, oldest first, and ask `plugin_version` which ones the definition needs.
-	 * A definition saved before the plugin version was stored has none.
 	 *
 	 * @param array $definition A stored or exported definition.
 	 *
 	 * @return array The definition in the current shape, with every key.
 	 */
 	public function upgrade( array $definition ): array {
-		// 2.0.0 development: the plugin version was stored as `version`.
-		if ( isset( $definition['version'] ) ) {
-			$definition['plugin_version'] ??= $definition['version'];
-			unset( $definition['version'] );
-		}
-
 		$definition += [
 			'id'             => '',
 			'plugin_version' => '',
