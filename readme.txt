@@ -130,6 +130,7 @@ The value of every field is sanitized by its field type, and the term, user and 
 * A date field stores the date alone, i.e. `2026-09-13`.
 * The block editor's date pickers follow the site's time format, date order and first day of the week.
 * Fixed: the classic screens ignored a time zone offset in a date, and showed a date that doesn't exist as another one.
+* Fixed: a multibox setting without a default could show a choice as ticked before it was first saved, and saving stored it.
 
 = 2.0.0 =
 * Initial public release, numbered 2.0.0 because it follows a private 1.x plugin.

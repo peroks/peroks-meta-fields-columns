@@ -716,8 +716,8 @@ class Render {
 			return '';
 		}
 
-		// Get the value as an array.
-		$field_value = Convert::to_array( $value, Utils::get_field_separator( $args ) );
+		// Get the value as an array. A never saved setting without a default is false, which matches an option 0.
+		$field_value = false === $value ? [] : Convert::to_array( $value, Utils::get_field_separator( $args ) );
 
 		// Render a checkbox for each option.
 		$items = array_map( function ( array $option ) use ( $key, $field_value ): string {

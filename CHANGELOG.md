@@ -21,6 +21,8 @@
 - The block editor's date and datetime pickers follow the site's time format, date order and first day of the week.
 - Fixed: the classic screens ignored a time zone offset in a date or datetime.
 - Spaces at either end of a password are removed when it is saved, as core does with account passwords.
+- Fixed: a multibox setting without a default showed an option stored as `0` as ticked before it was first saved, and
+  saving stored it.
 
 **Upgrade notice:** code that saves a field's value, i.e. with `update_post_meta()`, now gets it converted and
 sanitized. Register your own `sanitize_callback` for a key that stores something else, i.e. markup in a text field.
