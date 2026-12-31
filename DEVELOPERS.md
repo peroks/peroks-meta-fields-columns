@@ -1276,7 +1276,8 @@ For demo fields and columns, symlink `dev/demo-fields.php` into the site's `mu-p
 ### Releases
 
 Pushing a version tag, i.e. `2.0.0`, builds the plugin and commits it to the WordPress.org Subversion repository
-(`.github/workflows/release.yml`). `.distignore` lists what stays out of a release.
+(`.github/workflows/release.yml`). It runs the CI checks first, and stops if one fails or if the tag differs from the
+version in the plugin header. `.distignore` lists what stays out of a release.
 
 ### Architecture
 
