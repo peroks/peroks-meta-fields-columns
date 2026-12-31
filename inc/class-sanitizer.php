@@ -303,14 +303,16 @@ class Sanitizer {
 		}
 
 		return match ( $format ) {
-			'text'       => sanitize_text_field( $value ),
-			'email'      => sanitize_email( $value ),
-			'url'        => esc_url_raw( $value ),
 			'color'      => Convert::to_color( $value ),
+			'date'       => sanitize_text_field( $value ),
+			'email'      => sanitize_email( $value ),
 			'html-class' => sanitize_html_class( $value ),
 			'media'      => Convert::to_media( $value ),
 			'password'   => trim( wp_check_invalid_utf8( $value ) ),
 			'richtext'   => wp_kses_post( $value ),
+			'text'       => sanitize_text_field( $value ),
+			'time'       => sanitize_text_field( $value ),
+			'url'        => esc_url_raw( $value ),
 			default      => sanitize_textarea_field( $value ),
 		};
 	}

@@ -86,6 +86,10 @@ The field and the column are removed. Meta values that are already stored are ke
 
 Yes. Copy the JSON of the definitions or download it as a file on the Import / export tab, and paste it or choose the file on the other site. A definition with problems, such as a meta key that is already defined, is skipped and listed.
 
+= How are dates and times stored? =
+
+As picked, in the site's time zone and without the zone itself: a date as 2026-09-13, a date and time as 2026-09-13T12:00:00 and a time as 12:00. Changing the site's time zone doesn't change them. The block editor's pickers follow the site's time format and first day of the week, the classic screens the browser's format.
+
 = Does it work on multisite? =
 
 Yes. Network activation works, and everything is per site, except user fields: user meta is shared by the whole network.
@@ -123,6 +127,9 @@ The value of every field is sanitized by its field type, and the term, user and 
 * Fixed: a date, time, radio or dropdown field without a default could make the block editor show "Updating failed".
 * Fixed: saving a term, user or setting screen could change a password holding an HTML entity, i.e. `&amp;`.
 * Spaces at either end of a password are removed when it is saved.
+* A date field stores the date alone, i.e. `2026-09-13`.
+* The block editor's date pickers follow the site's time format, date order and first day of the week.
+* Fixed: the classic screens ignored a time zone offset in a date, and showed a date that doesn't exist as another one.
 
 = 2.0.0 =
 * Initial public release, numbered 2.0.0 because it follows a private 1.x plugin.

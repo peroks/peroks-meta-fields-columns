@@ -66,6 +66,9 @@ Good to know:
   listed.
 - **Settings** sets whether the definitions and settings are deleted when the plugin is deleted. Stored meta values are
   always kept.
+- **Dates and times** are stored as picked, in the site's time zone and without the zone itself: a date as 2026-09-13, a
+  date and time as 2026-09-13T12:00:00 and a time as 12:00. Changing the site's time zone doesn't change them. The block
+  editor's pickers follow the site's time format and first day of the week, the classic screens the browser's format.
 - **Multisite:** Network activation works, and everything is per site, except user fields: user meta is shared by the
   whole network.
 

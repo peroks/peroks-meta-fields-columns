@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-30T17:29:34+00:00\n"
+"POT-Creation-Date: 2026-12-31T11:02:24+00:00\n"
 "Project-Id-Version: Peroks Meta Fields and Columns 2.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/peroks-meta-fields-columns\n"
 "X-Domain: peroks-meta-fields-columns\n"
@@ -447,73 +447,73 @@ msgstr ""
 msgid "Table ordered by %s."
 msgstr ""
 
-#: inc/class-render.php:424
+#: inc/class-render.php:451
 #: build/classic/password-field-control/index.js:1
 #: build/editor/password-field/index.js:1
 msgid "Show password"
 msgstr ""
 
-#: inc/class-render.php:881
+#: inc/class-render.php:910
 #: build/editor/post-selector-field/index.js:1
 msgid "— Select —"
 msgstr ""
 
-#: inc/class-render.php:916
+#: inc/class-render.php:945
 msgid "No posts found"
 msgstr ""
 
-#: inc/class-render.php:990
+#: inc/class-render.php:1019
 #: build/editor/post-picker-field/index.js:1
 msgid "Search…"
 msgstr ""
 
-#: inc/class-render.php:1256
-#: inc/class-render.php:1258
+#: inc/class-render.php:1285
+#: inc/class-render.php:1287
 msgid "Insert from URL"
 msgstr ""
 
-#: inc/class-render.php:1257
-#: inc/class-render.php:1258
+#: inc/class-render.php:1286
+#: inc/class-render.php:1287
 msgid "Replace from URL"
 msgstr ""
 
-#: inc/class-render.php:1266
+#: inc/class-render.php:1295
 msgid "Paste or type URL"
 msgstr ""
 
-#: inc/class-render.php:1267
+#: inc/class-render.php:1296
 #: build/admin/index.js:6
 msgid "Apply"
 msgstr ""
 
-#: inc/class-render.php:1275
+#: inc/class-render.php:1304
 #: build/editor/media-field/index.js:1
 msgid "Select image"
 msgstr ""
 
-#: inc/class-render.php:1276
+#: inc/class-render.php:1305
 #: build/editor/media-field/index.js:1
 msgid "Select video"
 msgstr ""
 
-#: inc/class-render.php:1277
+#: inc/class-render.php:1306
 #: build/editor/media-field/index.js:1
 msgid "Select media"
 msgstr ""
 
-#: inc/class-render.php:1311
-#: inc/class-render.php:1312
+#: inc/class-render.php:1340
+#: inc/class-render.php:1341
 #: build/editor/media-field/index.js:1
 msgid "Replace"
 msgstr ""
 
-#: inc/class-render.php:1315
+#: inc/class-render.php:1344
 #: build/admin/index.js:1
 #: build/editor/media-field/index.js:1
 msgid "Remove"
 msgstr ""
 
-#: inc/class-render.php:1379
+#: inc/class-render.php:1408
 #: build/editor/focalpoint-field/index.js:1
 msgid "Select media to set a focal point."
 msgstr ""
@@ -1104,6 +1104,12 @@ msgstr ""
 #: build/classic/password-field-control/index.js:1
 #: build/editor/password-field/index.js:1
 msgid "Hide password"
+msgstr ""
+
+#. translators: Order of day, month, and year. Available formats are 'dmy', 'mdy', and 'ymd'.
+#: build/editor/datetime-field/index.js:1
+msgctxt "date order"
+msgid "dmy"
 msgstr ""
 
 #: build/editor/focalpoint-field/index.js:1

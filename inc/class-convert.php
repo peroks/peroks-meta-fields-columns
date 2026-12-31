@@ -128,7 +128,8 @@ class Convert {
 	 *
 	 * Only the shape changes: an empty value the schema doesn't accept becomes null (deleted, so the default
 	 * applies), a list string becomes an array and an array a string, a "lat,lng" string an object, and a date or
-	 * datetime the stored format of a date-time schema, see to_stored_datetime(). Invalid content is kept as it is.
+	 * datetime the stored format of a date or date-time schema, see to_stored_datetime(). Invalid content is kept as it
+	 * is.
 	 *
 	 * @param mixed  $value The submitted value.
 	 * @param array  $schema The REST schema of the value.
@@ -168,28 +169,32 @@ class Convert {
 	 * @param array $schema The string schema.
 	 */
 	protected static function to_schema_string( mixed $value, array $schema ): mixed {
-		$format = $schema['format'] ?? '';
-		return 'date-time' === $format ? static::to_stored_datetime( $value ) : $value;
+		return match ( $schema['format'] ?? '' ) {
+			'date'      => static::to_stored_datetime( $value, 'Y-m-d' ),
+			'date-time' => static::to_stored_datetime( $value, 'Y-m-d\TH:i:s' ),
+			default     => $value,
+		};
 	}
 
 	/**
-	 * Converts a date or datetime to the stored datetime format (Y-m-d\TH:i:s), for writing.
+	 * Converts a date or datetime to a stored format, for writing.
 	 *
 	 * Like core, a value is a local time in the site's timezone: a value with a timezone is converted to it, and a time
-	 * it skips (daylight saving) moves forward. A value PHP can't parse as a date is returned unchanged, so core's date-time
-	 * validation decides. The editor's Convert.toStoredDatetime() does the same.
+	 * it skips (daylight saving) moves forward. A value PHP can't parse as a date is returned unchanged, so validation
+	 * decides. The editor's Convert.toStoredDatetime() does the same.
 	 *
-	 * @param mixed $value The submitted value, not empty.
+	 * @param mixed  $value The submitted value, not empty.
+	 * @param string $format The stored format, a PHP date() format string.
 	 *
-	 * @return mixed The stored datetime, or the value unchanged.
+	 * @return mixed The stored date or datetime, or the value unchanged.
 	 */
-	protected static function to_stored_datetime( mixed $value ): mixed {
+	protected static function to_stored_datetime( mixed $value, string $format ): mixed {
 		$parsed = is_string( $value ) ? date_parse( $value ) : false;
 
 		// A date has a year, unlike a time of day or "now", and exists, unlike 2026-02-30.
 		if ( $parsed && is_int( $parsed['year'] ) && empty( $parsed['warning_count'] ) ) {
 			$date = date_create( $value, wp_timezone() );
-			return $date ? wp_date( 'Y-m-d\TH:i:s', $date->getTimestamp() ) : $value;
+			return $date ? wp_date( $format, $date->getTimestamp() ) : $value;
 		}
 		return $value;
 	}
@@ -416,7 +421,8 @@ class Convert {
 	/**
 	 * Converts a value to a datetime-local input string (Y-m-d\TH:i).
 	 *
-	 * Returns the original value unchanged when it is empty or cannot be parsed.
+	 * Returns the original value unchanged when it is empty, cannot be parsed or is a date that doesn't exist,
+	 * i.e. 2026-02-30.
 	 *
 	 * @param mixed $value The stored date/time value to convert.
 	 *
@@ -429,7 +435,8 @@ class Convert {
 	/**
 	 * Converts a value to a date input string (Y-m-d).
 	 *
-	 * Returns the original value unchanged when it is empty or cannot be parsed.
+	 * Returns the original value unchanged when it is empty, cannot be parsed or is a date that doesn't exist,
+	 * i.e. 2026-02-30.
 	 *
 	 * @param mixed $value The stored date/time value to convert.
 	 *
@@ -442,7 +449,8 @@ class Convert {
 	/**
 	 * Converts a value to a time input string (H:i), also the stored time format.
 	 *
-	 * Returns the original value unchanged when it is empty or cannot be parsed.
+	 * Returns the original value unchanged when it is empty, cannot be parsed or is a date that doesn't exist,
+	 * i.e. 2026-02-30.
 	 *
 	 * @param mixed $value The stored date/time value to convert.
 	 *
@@ -458,7 +466,8 @@ class Convert {
 	 * Accepts any format recognised by date_create() — ISO 8601, MySQL datetime,
 	 * Unix timestamps (int or numeric string), etc. Date-only values use midnight;
 	 * time-only values (e.g. "12:00") are relative to today's date.
-	 * Returns the original value unchanged when it is empty or cannot be parsed.
+	 * Returns the original value unchanged when it is empty, cannot be parsed or is a date that doesn't exist,
+	 * i.e. 2026-02-30.
 	 *
 	 * @param mixed $value The stored date/time value to convert.
 	 *
@@ -471,7 +480,8 @@ class Convert {
 
 		$str = static::to_string( $value );
 
-		if ( empty( $str ) ) {
+		// PHP only warns about a date that doesn't exist, and rolls it over, i.e. 2026-02-30 to 2 March.
+		if ( empty( $str ) || date_parse( $str )['warning_count'] ) {
 			return $value;
 		}
 
@@ -576,8 +586,9 @@ class Convert {
 	 * Numeric values (int or numeric string) are treated as Unix timestamps and
 	 * formatted in the WordPress timezone. All other values are parsed as date
 	 * strings via date_create() — ISO 8601, MySQL datetime, etc. — interpreted in
-	 * the WordPress timezone. Returns the original value unchanged when it is empty
-	 * or cannot be parsed.
+	 * the WordPress timezone, and a value with an offset is converted to it. Returns
+	 * the original value unchanged when it is empty, cannot be parsed or is a date
+	 * that doesn't exist, i.e. 2026-02-30.
 	 *
 	 * @param mixed  $value The stored date/time value to parse.
 	 * @param string $format A PHP date() format string.
@@ -593,11 +604,13 @@ class Convert {
 
 		$str = static::to_string( $value );
 
-		if ( empty( $str ) ) {
+		// PHP only warns about a date that doesn't exist, and rolls it over, i.e. 2026-02-30 to 2 March.
+		if ( empty( $str ) || date_parse( $str )['warning_count'] ) {
 			return $value;
 		}
 
+		// A value with an offset is shown in the site's time, as a save stores it.
 		$dt = date_create( $str, wp_timezone() );
-		return $dt ? $dt->format( $format ) : $value;
+		return $dt ? $dt->setTimezone( wp_timezone() )->format( $format ) : $value;
 	}
 }

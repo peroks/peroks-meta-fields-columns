@@ -15,6 +15,11 @@
   editor show "Updating failed" on posts where the field had never been saved.
 - Fixed: saving a term, user or setting screen turned an HTML entity in a password, i.e. `&amp;`, into the character it
   stands for.
+- Fixed: the classic screens showed a date that doesn't exist, i.e. `2026-02-30`, as 2 March, and saved it that way.
+- Fixed: `Convert::to_timestamp()` turned such a date into a timestamp of another day.
+- A date field stores the date alone, i.e. `2026-09-13`, not a date and time.
+- The block editor's date and datetime pickers follow the site's time format, date order and first day of the week.
+- Fixed: the classic screens ignored a time zone offset in a date or datetime.
 - Spaces at either end of a password are removed when it is saved, as core does with account passwords.
 
 **Upgrade notice:** code that saves a field's value, i.e. with `update_post_meta()`, now gets it converted and

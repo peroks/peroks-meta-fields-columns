@@ -15,7 +15,8 @@ defined( 'ABSPATH' ) || exit;
  *
  * A field type's get_schema callback returns a schema fragment: what it adds to the type, in core's REST schema format.
  * The `format` of a string says how Sanitizer cleans it. `email` and `date-time` are core's formats. The others are the
- * plugin's own, which core ignores.
+ * plugin's own, which core ignores: `color`, `date`, `html-class`, `media`, `password`, `richtext`, `text`, `textarea`,
+ * `time` and `url`.
  */
 class Schema {
 	/**
@@ -125,7 +126,7 @@ class Schema {
 	}
 
 	/**
-	 * Gets the value schema of a date or datetime control: a date-time string, stored as Y-m-d\TH:i:s.
+	 * Gets the value schema of a datetime control: a date-time string, stored as Y-m-d\TH:i:s.
 	 *
 	 * @param array $args The meta or settings args.
 	 *
@@ -133,6 +134,23 @@ class Schema {
 	 */
 	protected static function for_datetime( array $args ): array {
 		return static::for_string( $args, [ 'format' => 'date-time' ] );
+	}
+
+	/**
+	 * Gets the value schema of a date control: a date, stored as Y-m-d like the date input.
+	 *
+	 * Core has no format for a date alone, so a pattern checks it. Like core's date-time, it doesn't check that the date
+	 * exists.
+	 *
+	 * @param array $args The meta or settings args.
+	 *
+	 * @return array The schema, empty for any other type than string.
+	 */
+	protected static function for_date( array $args ): array {
+		return static::for_string( $args, [
+			'format'  => 'date',
+			'pattern' => '^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$',
+		] );
 	}
 
 	/**
@@ -146,7 +164,7 @@ class Schema {
 	 */
 	protected static function for_time( array $args ): array {
 		return static::for_string( $args, [
-			'format'  => 'text',
+			'format'  => 'time',
 			'pattern' => '^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$',
 		] );
 	}
@@ -287,12 +305,9 @@ class Schema {
 		$fragment   = static::get_schema_fragment( $args );
 
 		if ( is_array( $registered ) ) {
-			// The field type's format applies when the registered schema sets none, so the value is still sanitized by
-			// it. Not date-time, which would rewrite a date stored in the registration's own format.
-			$format       = $fragment['format'] ?? '';
-			$is_inherited = $format && 'date-time' !== $format;
-			$inherited    = $is_inherited ? [ 'format' => $format ] : [];
-			$schema       = array_merge( [ 'type' => $type ], $inherited, $registered );
+			// A registered schema without a format gets the field type's, so the value is still sanitized by it.
+			$format = isset( $fragment['format'] ) ? [ 'format' => $fragment['format'] ] : [];
+			$schema = array_merge( [ 'type' => $type ], $format, $registered );
 		} else {
 			$schema = array_merge( $fragment, [ 'type' => $type ] );
 		}

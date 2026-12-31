@@ -274,7 +274,8 @@ is. To refuse such values there too, register your own `show_in_rest.schema`.
 | url                             | `string`                       |                             | `esc_url_raw()`                                         |
 | color                           | `string`                       | a hex color, or empty       | `Convert::to_color()`, keeps an alpha channel           |
 | color-palette, gradient-palette | `string`                       |                             | `sanitize_html_class()`                                 |
-| date, datetime                  | `string`                       | a date and time             | `sanitize_text_field()`                                 |
+| date                            | `string`                       | `Y-m-d`                     | `sanitize_text_field()`                                 |
+| datetime                        | `string`                       | a date and time             | `sanitize_text_field()`                                 |
 | time                            | `string`                       | `H:i` or `H:i:s`            | `sanitize_text_field()`                                 |
 | number                          | `integer`, `number`            | the `min`, `max` attributes | the type conversion                                     |
 | checkbox, toggle                | `boolean`, `integer`, `string` |                             | the type conversion, `sanitize_text_field()`            |
@@ -313,10 +314,10 @@ so used directly it stores the meta key when a field is cleared.
 type's `get_schema` callback, see [Classic admin (PHP)](#classic-admin-php). The registered `type` always wins, and
 without a callback the schema is just the type.
 
-The `format` of a string says how it is sanitized. `email` and `date-time` are core's formats. `text`, `textarea`,
-`url`, `color`, `html-class`, `media`, `password` and `richtext` are the plugin's own, which core ignores. A registered
-schema of a string without a `format` keeps the field type's, except `date-time`, so your own date format isn't
-rewritten. Its `items` and `properties` don't: set their `format` yourself.
+The `format` of a string says how it is sanitized. `email` and `date-time` are core's formats. `color`, `date`,
+`html-class`, `media`, `password`, `richtext`, `text`, `textarea`, `time` and `url` are the plugin's own, which core
+ignores. A registered schema of a string without a `format` keeps the field type's. Its `items` and `properties` don't:
+set their `format` yourself.
 
 For an `array` or `object` key in the REST API without a schema of its own, the plugin adds the field type's at
 registration, as core needs the items of an array. Other keys keep what core does with their registered type.
@@ -331,18 +332,40 @@ give such a key a `default`.
 On setting screens, the validation and conversion run in `sanitize_option_{$option}` at priority 5, before the
 `sanitize_callback`. They run on every admin screen, so there a setting written by your code is validated too.
 
-Stored formats:
+### Dates and times
 
-| Field type | Stored value                                  |
-| :--------- | :-------------------------------------------- |
-| date       | `Y-m-d\T00:00:00`, i.e. `2026-09-13T00:00:00` |
-| datetime   | `Y-m-d\TH:i:s`, i.e. `2026-09-13T12:00:00`    |
-| time       | `H:i` (24-hour), i.e. `12:00`                 |
+| Field type | Stored value                               |
+| :--------- | :----------------------------------------- |
+| date       | `Y-m-d`, i.e. `2026-09-13`                 |
+| datetime   | `Y-m-d\TH:i:s`, i.e. `2026-09-13T12:00:00` |
+| time       | `H:i` (24-hour), i.e. `12:00`              |
 
-A datetime is a local time in the site's timezone, like in core: a value with a timezone is converted to it.
+Give a `default` in the stored format: until a value is saved, reading the meta or setting returns the default as you
+wrote it.
 
-Give a date, datetime or time `default` in the stored format: until a value is saved, reading the meta or setting
-returns the default as you wrote it.
+**Time zone.** No offset is stored: a value is a local time in the site's timezone, as core reads a post's date. A date
+or datetime with an offset is converted to it, so in Oslo `2026-12-31T23:30:00Z` is stored as `2027-01-01` by a date
+field. Changing the site's timezone leaves stored values as they are.
+
+**Controls.** The classic screens use the browser's own inputs, in the browser's format. The block editor's pickers
+follow the site like core's: a 12 or 24-hour clock from the time format, the order of day, month and year from the
+translation, and the first day of the week. The `is12Hour`, `dateOrder` and `startOfWeek` attributes override them. Both
+store the same formats.
+
+**Seconds.** Picking a day in an empty datetime field in the block editor takes the seconds from the clock, as core does
+for a post date. The classic screens show no seconds, so saving a datetime there sets them to `00`.
+
+**Your own layout.** A date or datetime is converted to the layout above, also with your own `show_in_rest.schema`. To
+keep another layout that code or the REST API writes, set `'format' => 'text'` in the schema, see [Schemas](#schemas).
+The controls still send the layout above.
+
+**Core behaviour to know about:**
+
+- Core's Date block, bound to a date or datetime, reads it as UTC: with the site in New York, `2026-12-31` shows as 30
+  December.
+- On WordPress 6.9, an empty datetime field in the block editor starts from the user's clock, not the site's.
+- A date that doesn't exist, i.e. `2026-02-30`, isn't refused: the layout is checked, as core does with a date and time.
+  The controls can't produce one, but code and a `default` can.
 
 ## Configuring fields
 

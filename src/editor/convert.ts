@@ -78,8 +78,8 @@ export class Convert {
 	 *
 	 * Only the shape changes: an empty value the schema doesn't accept becomes null (deleted, so the default
 	 * applies), a list string becomes an array and an array a string, a "lat,lng" string an object, and a date or
-	 * datetime the stored format of a date-time schema, see toStoredDatetime(). Invalid content is kept, so the REST API
-	 * rejects it.
+	 * datetime the stored format of a date or date-time schema, see toStoredDatetime(). Invalid content is kept, so the
+	 * REST API rejects it.
 	 *
 	 * @param value     The value a control produced.
 	 * @param schema    The REST schema of the value.
@@ -125,10 +125,16 @@ export class Convert {
 	 * @param value  The value, not empty.
 	 * @param schema The string schema.
 	 *
-	 * @return A date-time in its stored format, any other string as it is.
+	 * @return A date or date-time in its stored format, any other string as it is.
 	 */
 	protected static toSchemaString(value: unknown, schema: SchemaProps): MetaValueType {
-		return schema.format === 'date-time' ? Convert.toStoredDatetime(value) : (value as MetaValueType);
+		if (schema.format === 'date') {
+			return Convert.toStoredDatetime(value, 'Y-m-d');
+		}
+		if (schema.format === 'date-time') {
+			return Convert.toStoredDatetime(value, 'Y-m-d\\TH:i:s');
+		}
+		return value as MetaValueType;
 	}
 
 	/**
@@ -220,23 +226,23 @@ export class Convert {
 	}
 
 	/**
-	 * Converts a date or datetime to the stored datetime format (YYYY-MM-DDTHH:mm:ss), for writing, like the PHP
-	 * Convert::to_stored_datetime().
+	 * Converts a date or datetime to a stored format, for writing, like the PHP Convert::to_stored_datetime().
 	 *
 	 * Like core, a value is a local time in the site's timezone: a value with a timezone is converted to it, and a time
-	 * it skips (daylight saving) moves forward. A value that can't be parsed is returned unchanged, so core's date-time
-	 * validation decides.
+	 * it skips (daylight saving) moves forward. A value that can't be parsed is returned unchanged, so validation
+	 * decides.
 	 *
-	 * @param value The date or datetime, not empty.
+	 * @param value  The date or datetime, not empty.
+	 * @param format The stored format, a PHP date() format string.
 	 *
-	 * @return The stored datetime, or the value unchanged.
+	 * @return The stored date or datetime, or the value unchanged.
 	 */
-	protected static toStoredDatetime(value: unknown): MetaValueType {
+	protected static toStoredDatetime(value: unknown, format: string): MetaValueType {
 		const parsed = typeof value === 'string' ? getDate(value) : null;
 
 		// A date that exists, unlike 2026-02-30 or a value that isn't a date at all.
 		if (parsed && !Number.isNaN(parsed.getTime())) {
-			return date('Y-m-d\\TH:i:s', parsed);
+			return date(format, parsed);
 		}
 		return value as MetaValueType;
 	}
@@ -265,7 +271,8 @@ export class Convert {
 	}
 
 	/**
-	 * Converts a time to a time input's and the stored time format (HH:mm), like the PHP Convert::to_time().
+	 * Converts a time to a time input's and the stored time format (HH:mm), like the PHP Convert::to_time(), but without
+	 * converting a timezone offset.
 	 *
 	 * @param value The time, i.e. HH:mm:ss or a datetime.
 	 *

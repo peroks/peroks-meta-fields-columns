@@ -169,7 +169,7 @@ class Render {
 			'date'             => [
 				'name'           => __( 'Date', 'peroks-meta-fields-columns' ),
 				'render_control' => [ static::class, 'date_control' ],
-				'get_schema'     => [ Schema::class, 'for_datetime' ],
+				'get_schema'     => [ Schema::class, 'for_date' ],
 			],
 			'time'             => [
 				'name'           => __( 'Time', 'peroks-meta-fields-columns' ),

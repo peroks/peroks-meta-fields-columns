@@ -338,7 +338,7 @@ function peroks_meta_fields_columns_test_term_meta(): void {
 		'type'              => 'string',
 		'label'             => __( 'Date field', 'peroks-meta-fields-columns' ),
 		'description'       => __( 'This is a date field description', 'peroks-meta-fields-columns' ),
-		'default'           => '2026-09-13T00:00:00',
+		'default'           => '2026-09-13',
 		'sanitize_callback' => 'sanitize_text_field',
 		'auth_callback'     => fn( bool $allowed, string $key, int $id ): bool => current_user_can( 'edit_term', $id ),
 		'show_in_rest'      => true,
