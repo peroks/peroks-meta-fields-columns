@@ -135,8 +135,3 @@ The value of every field is sanitized by its field type, and the term, user and 
 = 2.0.0 =
 * Initial public release, numbered 2.0.0 because it follows a private 1.x plugin.
 * Settings > Peroks Meta Fields and Columns: add fields and columns to post, term and user meta, with import and export of the definitions.
-
-== Upgrade Notice ==
-
-= 2.1.0 =
-Code that saves a field's value, i.e. with `update_post_meta()`, now gets it converted and sanitized. Register your own `sanitize_callback` for a key that stores something else, i.e. markup in a text field.
