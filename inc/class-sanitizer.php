@@ -309,7 +309,7 @@ class Sanitizer {
 			'color'      => Convert::to_color( $value ),
 			'html-class' => sanitize_html_class( $value ),
 			'media'      => Convert::to_media( $value ),
-			'password'   => wp_check_invalid_utf8( $value ),
+			'password'   => trim( wp_check_invalid_utf8( $value ) ),
 			'richtext'   => wp_kses_post( $value ),
 			default      => sanitize_textarea_field( $value ),
 		};

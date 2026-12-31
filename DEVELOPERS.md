@@ -269,7 +269,7 @@ is. To refuse such values there too, register your own `show_in_rest.schema`.
 | text, tel, radio, dropdown      | `string`                       |                             | `sanitize_text_field()`                                 |
 | textarea                        | `string`                       |                             | `sanitize_textarea_field()`                             |
 | richtext                        | `string`                       |                             | `wp_kses_post()`, unless the user has `unfiltered_html` |
-| password                        | `string`                       |                             | only checked for valid UTF-8                            |
+| password                        | `string`                       |                             | trimmed, and checked for valid UTF-8                    |
 | email                           | `string`                       | an email address            | `sanitize_email()`                                      |
 | url                             | `string`                       |                             | `esc_url_raw()`                                         |
 | color                           | `string`                       | a hex color, or empty       | `Convert::to_color()`, keeps an alpha channel           |

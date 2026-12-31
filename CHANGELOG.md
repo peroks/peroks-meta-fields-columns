@@ -13,6 +13,9 @@
   the format of a date or time.
 - Fixed: a date, time, radio or dropdown field defined on the meta definition screen without a default made the block
   editor show "Updating failed" on posts where the field had never been saved.
+- Fixed: saving a term, user or setting screen turned an HTML entity in a password, i.e. `&amp;`, into the character it
+  stands for.
+- Spaces at either end of a password are removed when it is saved, as core does with account passwords.
 
 **Upgrade notice:** code that saves a field's value, i.e. with `update_post_meta()`, now gets it converted and
 sanitized. Register your own `sanitize_callback` for a key that stores something else, i.e. markup in a text field.

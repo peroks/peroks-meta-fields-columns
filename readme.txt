@@ -121,6 +121,8 @@ The value of every field is sanitized by its field type, and the term, user and 
 * The term, user and setting screens don't save an invalid value.
 * An empty dropdown or radio choice on the term and user screens is now saved as empty, as core does, so a registered default no longer returns.
 * Fixed: a date, time, radio or dropdown field without a default could make the block editor show "Updating failed".
+* Fixed: saving a term, user or setting screen could change a password holding an HTML entity, i.e. `&amp;`.
+* Spaces at either end of a password are removed when it is saved.
 
 = 2.0.0 =
 * Initial public release, numbered 2.0.0 because it follows a private 1.x plugin.

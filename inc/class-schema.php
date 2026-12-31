@@ -65,7 +65,7 @@ class Schema {
 	}
 
 	/**
-	 * Gets the value schema of a password control, kept as typed.
+	 * Gets the value schema of a password control, kept as typed except for spaces at either end.
 	 *
 	 * @param array $args The meta or settings args.
 	 *

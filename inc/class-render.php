@@ -418,11 +418,40 @@ class Render {
 	 * @return string The rendered control markup.
 	 */
 	public static function password_control( string $key, mixed $value, array $args ): string {
-		return sprintf(
-			'<span class="password-field-control-wrapper">%s<button type="button" class="button wp-hide-pw hide-if-no-js" aria-label="%s"><span class="dashicons dashicons-visibility" aria-hidden="true"></span></button></span>',
-			static::text_control( $key, $value, $args, 'password' ),
+		$field_type = Utils::get_field_type( $args );
+		$attributes = $args['field']['attributes'] ?? [];
+		unset( $attributes['class'] );
+
+		$attributes = wp_parse_args( $attributes, [
+			'id'               => Utils::get_field_control_id( $key ),
+			'class'            => Utils::get_field_control_class( $args, 'regular-text' ),
+			'type'             => 'password',
+			'name'             => $key,
+			'value'            => Convert::to_string( $value, Utils::get_field_separator( $args ) ),
+			'aria-describedby' => Utils::get_field_description_id( $key, $args ),
+			'data-context'     => $args['field']['context'] ?? '',
+		] );
+
+		$attributes = apply_filters( "peroks_meta_fields_columns/{$field_type}/attributes", $attributes, $key, $value, $args );
+
+		// The value is printed apart: to_attributes() doesn't encode its HTML entities again, so the next save would
+		// change the password. htmlspecialchars() encodes every & and both quotes.
+		$password = strval( $attributes['value'] ?? '' );
+		unset( $attributes['value'] );
+
+		$result = sprintf( '
+			<span class="password-field-control-wrapper">
+				<input %s value="%s">
+				<button type="button" class="button wp-hide-pw hide-if-no-js" aria-label="%s">
+					<span class="dashicons dashicons-visibility" aria-hidden="true"></span>
+				</button>
+			</span>',
+			Convert::to_attributes( $attributes ),
+			htmlspecialchars( $password, ENT_QUOTES ),
 			esc_attr__( 'Show password', 'peroks-meta-fields-columns' )
 		);
+
+		return apply_filters( "peroks_meta_fields_columns/{$field_type}/render_control", $result, $key, $value, $args );
 	}
 
 	/**
