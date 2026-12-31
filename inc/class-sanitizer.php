@@ -8,8 +8,6 @@
 declare( strict_types = 1 );
 namespace Peroks\Meta_Fields_Columns;
 
-use WP_Error;
-
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -130,6 +128,20 @@ class Sanitizer {
 	}
 
 	/**
+	 * Checks for a WP_Error at any depth. Core leaves one in the place of each part that it refuses.
+	 *
+	 * @param mixed $value The value.
+	 *
+	 * @return bool True if the value is or holds a WP_Error.
+	 */
+	protected static function has_error( mixed $value ): bool {
+		if ( is_array( $value ) ) {
+			return (bool) array_filter( $value, [ static::class, 'has_error' ] );
+		}
+		return is_wp_error( $value );
+	}
+
+	/**
 	 * Gets the value to store for a value.
 	 *
 	 * Used before writing, like a REST save of post meta: the value is converted to the schema's shape, i.e. a list's
@@ -154,10 +166,10 @@ class Sanitizer {
 		$value = Convert::to_schema( $value, $schema, Utils::get_field_separator( $args ) );
 
 		if ( isset( $value ) ) {
-			// Only a registered schema with anyOf, oneOf or uniqueItems can fail here.
+			// Only a registered schema with anyOf, oneOf or uniqueItems can fail here, also in a part of the value.
 			// The converted value is then used.
 			$sanitized = rest_sanitize_value_from_schema( $value, $schema );
-			return $sanitized instanceof WP_Error ? $value : $sanitized;
+			return static::has_error( $sanitized ) ? $value : $sanitized;
 		}
 		return $value;
 	}
@@ -318,6 +330,24 @@ class Sanitizer {
 	}
 
 	/**
+	 * Gets the schema of a property like core: by its name, else by a pattern, else the schema of a map.
+	 *
+	 * @param string $name The property name.
+	 * @param array  $schema The schema of the array or object.
+	 *
+	 * @return array The schema, empty for a property the schema doesn't describe.
+	 */
+	protected static function get_property_schema( string $name, array $schema ): array {
+		// A map has one schema for its values. It's false for an object without extra properties.
+		$map_schema = $schema['additionalProperties'] ?? [];
+		$map_schema = is_array( $map_schema ) ? $map_schema : [];
+
+		return $schema['properties'][ $name ]
+			?? rest_find_matching_pattern_property_schema( $name, $schema )
+			?? $map_schema;
+	}
+
+	/**
 	 * Sanitizes the items of an array. A list drops the items left empty.
 	 *
 	 * @param array $values The array.
@@ -326,12 +356,8 @@ class Sanitizer {
 	 * @return array The sanitized array.
 	 */
 	protected static function sanitize_array( array $values, array $schema ): array {
-		// A map has one schema for its values. It's false for an object without extra properties.
-		$map_schema = $schema['additionalProperties'] ?? [];
-		$map_schema = is_array( $map_schema ) ? $map_schema : [];
-
 		foreach ( $values as $name => $item ) {
-			$item_schema     = $schema['items'] ?? $schema['properties'][ $name ] ?? $map_schema;
+			$item_schema     = $schema['items'] ?? static::get_property_schema( (string) $name, $schema );
 			$values[ $name ] = static::sanitize_value( $item, $item_schema );
 		}
 
@@ -355,7 +381,8 @@ class Sanitizer {
 		$object = clone $value;
 
 		foreach ( get_object_vars( $object ) as $name => $property ) {
-			$object->$name = static::sanitize_value( $property, $schema['properties'][ $name ] ?? [] );
+			$property_schema = static::get_property_schema( (string) $name, $schema );
+			$object->$name   = static::sanitize_value( $property, $property_schema );
 		}
 		return $object;
 	}
