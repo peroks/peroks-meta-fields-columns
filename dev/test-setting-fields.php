@@ -254,7 +254,7 @@ function peroks_meta_fields_columns_test_setting_meta(): void {
 		'type'              => 'string',
 		'label'             => __( 'Date field', 'peroks-meta-fields-columns' ),
 		'description'       => __( 'This is a date field description', 'peroks-meta-fields-columns' ),
-		'default'           => '2026-09-13T00:00:00',
+		'default'           => '2026-09-13',
 		'sanitize_callback' => 'sanitize_text_field',
 		'show_in_rest'      => true,
 		'field'             => [

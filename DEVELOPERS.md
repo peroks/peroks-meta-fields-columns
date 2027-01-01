@@ -7,8 +7,7 @@ how to use it in the WordPress admin, without any code.
 
 - [Meta definitions](#meta-definitions): abilities, capability and stored version
 - [Registering fields](#registering-fields): post meta, term meta, user meta, settings and setting pages
-- [Security and sanitizing](#security-and-sanitizing): security callbacks, locked keys, recommended args per field type,
-  conversion
+- [Security and sanitizing](#security-and-sanitizing): security callbacks, locked keys, sanitizing and validation
 - [Configuring fields](#configuring-fields): properties, sections, field types, bindings, classic admin and block editor
 - [Custom field types](#custom-field-types): classic admin (PHP) and block editor (React)
 - [Hooks](#hooks): actions, PHP filters, JavaScript filters
@@ -157,8 +156,8 @@ Setting_Pages::register_page( 'my-settings-page', [
 
 #### Top-level setting page
 
-Set `menu_type` to `top-menu` to add a top-level menu item, instead of the default `sub-menu` under an existing menu, by
-default "Settings". `parent_slug` then has no use, and `icon_url` sets the icon.
+Set `menu_type` to `top-menu`, or give an `icon_url`, to add a top-level menu item instead of a `sub-menu` under an
+existing menu, by default "Settings". `parent_slug` then has no use, and `icon_url` sets the icon.
 
 ```php
 'menu_type' => 'top-menu',
@@ -167,7 +166,8 @@ default "Settings". `parent_slug` then has no use, and `icon_url` sets the icon.
 
 #### register_page arguments
 
-- **menu_type** - (string) Either `sub-menu` (default) or `top-menu`.
+- **menu_type** - (string) Either `sub-menu` or `top-menu`. Default is `top-menu` when `icon_url` is given or
+  `parent_slug` is the page's own slug, otherwise `sub-menu`.
 - **menu_title** - (string) The text to be displayed in the menu.
 - **page_title** - (string) The text to be displayed as the setting page title.
 - **page_description** - (string) An optional description displayed below the page title.
@@ -179,10 +179,10 @@ default "Settings". `parent_slug` then has no use, and `icon_url` sets the icon.
 - **show_page_callback** - (callable) Supports a custom callback function to render the settings page.
 - **position** - (int|null) The position in the menu order this item should appear. Default is `null`.
 - **plugin_basename** - (string|null) Provide a plugin basename to display a "Settings" link on the plugins page.
-  Default is `null`.
+  Default is an empty string.
 - **parent_slug** - (string|null) The parent menu slug. Only used for submenu pages. Default is `options-general.php`.
-- **icon_url** - (string|null) The icon (URL or dashicon name) to be displayed for **top-level** menus. Default is
-  `null`.
+- **icon_url** - (string|null) The icon (URL or dashicon name) to be displayed for **top-level** menus. Default is an
+  empty string.
 
 ## Security and sanitizing
 
@@ -191,9 +191,17 @@ own, so set the callbacks that decide what a valid value is and who may change i
 
 ### Security callbacks
 
-- **`sanitize_callback`:** register one for every meta key and setting. Without it, term and user screens sanitize a
-  submitted value by its field type, see [Conversion and sanitizing](#conversion-and-sanitizing), but the block editor
-  and setting pages only convert it to its type, so markup is stored as typed.
+- **`sanitize_callback`:** every meta key and setting with a field and no callback of its own gets the plugin's, which
+  sanitizes by the field type, see [Sanitizing](#sanitizing). Register your own to decide what a value may be: it is
+  then the only one.
+    - Pass it as an arg of the registration. A filter added with `add_filter()` after the registration runs after the
+      plugin's callback, on an already sanitized value.
+    - When a registration for one post type or taxonomy has a callback, WordPress runs only that one, also when it is
+      the plugin's. So your callback for all of them doesn't run where the key is registered again for one of them with
+      a field, also a field added on the meta definition screen. Pass your callback in that registration too.
+    - Registering a key again doesn't remove the callback of the earlier registration, as in WordPress. To change the
+      field of a key, change its args with the `register_meta_args` or `register_setting_args` filter instead.
+    - Register meta and settings on `init` or later, so the plugin is loaded and knows the custom field types.
 - **`auth_callback`** (post, term and user meta): register one to restrict who can edit a key. WordPress decides with
   `edit_post_meta`, `edit_term_meta` or `edit_user_meta`, which runs it with `$allowed`, the meta key, the object ID and
   the ID of the user it asks about.
@@ -235,15 +243,77 @@ add_action( 'save_post_my-post-type', function ( int $post_id ): void {
 WordPress runs this before it checks the meta, so existing posts are covered on their next save. A boolean already
 stored as `'0'` has to be changed to `false`.
 
-### Recommended args per field type
+### Sanitizing
 
-Register `type`, `sanitize_callback` and, for post, term and user meta, `auth_callback` with every key, as the examples
-above do.
+Every write to a meta key or setting with a field goes through its `sanitize_callback`: the field's screen, the block
+editor, the REST API and your own code, i.e. `update_post_meta()` or `update_option()`. The plugin's callback does this,
+when the registration has none:
 
-**Please note**: In addition to the first `value` argument, up to 3 extra arguments are passed to the
-`sanitize_callback` function. Some native PHP functions like `intval()` will **fail** if too many arguments are passed.
-Instead of using `intval()` directly, use similar functions like `absint()` or wrap it in an anonymous function like
-this:
+1. **Conversion:** the value gets the shape and type of the field's schema, i.e. a list's lines become an array, `'10'`
+   becomes `10` and a date gets the stored format. An empty string stays as it is.
+2. **Sanitizing:** each string is sanitized by the `format` of its schema, also inside arrays, objects and the `anyOf`
+   or `oneOf` schema it matches.
+
+The callback never refuses a value, as WordPress stores what it returns. An array or object the schema has no place for
+is kept, with its strings sanitized. But when the schema describes some properties of an object, the others are removed,
+unless it allows them with `additionalProperties`: the REST API would return `null` for the whole object if they were
+kept. A value is **validated** before the write, where it can be refused:
+
+| Saved from                     | Before the write                                                   | `sanitize_callback` |
+| :----------------------------- | :----------------------------------------------------------------- | :------------------ |
+| Term, user and setting screens | the plugin converts, validates and sanitizes with core's functions | converts, sanitizes |
+| Block editor                   | the editor converts, then the REST API validates and sanitizes     | converts, sanitizes |
+| REST API                       | core validates and sanitizes                                       | converts, sanitizes |
+| Code, WP-CLI, imports          |                                                                    | converts, sanitizes |
+
+The screens validate against the schema of the field. What happens to an invalid value:
+
+| Saved from             | An invalid value                                                                                   |
+| :--------------------- | :------------------------------------------------------------------------------------------------- |
+| Term and user screens  | is skipped, the current value stays                                                                |
+| Setting screens        | keeps the current value and shows a settings error                                                 |
+| Block editor, REST API | is refused when it breaks the registered type, or the schema of an array or object, else sanitized |
+| Code                   | is converted and sanitized, never refused                                                          |
+
+So the block editor and the REST API store an empty string for an invalid email address, but a number above `max` as it
+is. To refuse such values there too, register your own `show_in_rest.schema`.
+
+| Field type                      | Meta type                      | Validated by the screens    | Sanitized with                                          |
+| :------------------------------ | :----------------------------- | :-------------------------- | :------------------------------------------------------ |
+| text, tel, radio, dropdown      | `string`                       |                             | `sanitize_text_field()`                                 |
+| textarea                        | `string`                       |                             | `sanitize_textarea_field()`                             |
+| richtext                        | `string`                       |                             | `wp_kses_post()`, unless the user has `unfiltered_html` |
+| password                        | `string`                       |                             | trimmed, and checked for valid UTF-8                    |
+| email                           | `string`                       | an email address            | `sanitize_email()`                                      |
+| url                             | `string`                       |                             | `sanitize_url()`                                        |
+| color                           | `string`                       | a hex color, or empty       | `Convert::to_color()`, keeps an alpha channel           |
+| color-palette, gradient-palette | `string`                       |                             | `sanitize_html_class()`                                 |
+| date                            | `string`                       | `Y-m-d`                     | `sanitize_text_field()`                                 |
+| datetime                        | `string`                       | a date and time             | `sanitize_text_field()`                                 |
+| time                            | `string`                       | `H:i` or `H:i:s`            | `sanitize_text_field()`                                 |
+| number                          | `integer`, `number`            | the `min`, `max` attributes | the type conversion                                     |
+| checkbox, toggle                | `boolean`, `integer`, `string` |                             | the type conversion, `sanitize_text_field()`            |
+| multibox                        | `array`, `string`              |                             | `sanitize_text_field()`, each item                      |
+| list                            | `array`                        |                             | `sanitize_text_field()`, empty items are dropped        |
+| list                            | `string`                       |                             | `sanitize_textarea_field()`                             |
+| media                           | `string`                       |                             | `Convert::to_media()`                                   |
+| media                           | `integer`                      | `0` or more                 | the type conversion                                     |
+| focalpoint                      | `object`, `array`              | `x` and `y` from 0 to 1     | the type conversion                                     |
+| focalpoint                      | `string`                       |                             | `sanitize_text_field()`                                 |
+| post-selector, post-picker      | `integer`                      | `0` or more                 | the type conversion                                     |
+
+A string without a `format`, i.e. of a custom field type without one, is sanitized with `sanitize_textarea_field()`,
+which strips tags. The options of a radio, dropdown or multibox field aren't validated: register your own callback or
+schema if only they may be stored.
+
+**Empty values.** A screen and the block editor delete an empty value, unless the schema is a string that accepts `''`,
+so the registered default applies. A setting stores its registered default instead. A checkbox's or toggle's
+`true`/`false` becomes `1`/`0` for an integer or number and `'1'`/`''` for a string: any of `true`, `1`, `'1'` and
+`'on'` reads as ticked, and `false`, `0`, `'0'`, `'false'` and `''` as unticked.
+
+**Your own `sanitize_callback`** must give the same result when it runs on its own output, and have no side effects. The
+screens still convert and validate a value before it. In addition to the value, up to 3 extra arguments are passed to
+it, so some native PHP functions like `intval()` **fail**. Use `absint()` or wrap the function in an anonymous function:
 
 ```php
 'sanitize_callback' => fn( $value ) => intval( $value ),
@@ -252,99 +322,64 @@ this:
 Wrap a function whose second argument means something else too: `sanitize_html_class()` returns it for an empty value,
 so used directly it stores the meta key when a field is cleared.
 
-Recommended `sanitize_callback` per field type, each storing the value the field reads back:
+### Schemas
 
-| Field type                        | Meta type | `sanitize_callback`                                                                                        |
-| :-------------------------------- | :-------- | :--------------------------------------------------------------------------------------------------------- |
-| text, tel, radio, dropdown        | `string`  | `'sanitize_text_field'`                                                                                    |
-| password                          | `string`  | `fn( $value ) => wp_check_invalid_utf8( $value )`                                                          |
-| textarea                          | `string`  | `'sanitize_textarea_field'`                                                                                |
-| email                             | `string`  | `'sanitize_email'`                                                                                         |
-| url                               | `string`  | `'esc_url_raw'`                                                                                            |
-| color                             | `string`  | `[ Convert::class, 'to_color' ]`, keeps an alpha channel                                                   |
-| color-palette, gradient-palette   | `string`  | `fn( $value ) => sanitize_html_class( $value )`                                                            |
-| number                            | `integer` | `fn( $value ) => Convert::to_type( $value, 'integer' )`                                                    |
-| number                            | `number`  | `fn( $value ) => Convert::to_type( $value, 'number' )`                                                     |
-| checkbox, toggle                  | `boolean` | `'rest_sanitize_boolean'`                                                                                  |
-| checkbox, toggle                  | `integer` | `'absint'`, stores `1` or `0`                                                                              |
-| checkbox, toggle                  | `string`  | `'sanitize_text_field'`, stores `'1'` or `''`                                                              |
-| multibox                          | `array`   | `fn( $value ) => array_map( 'sanitize_text_field', Convert::to_array( $value ) )`                          |
-| list                              | `array`   | `fn( $value ) => Convert::to_list( array_map( 'sanitize_text_field', Convert::to_list( $value, "\n" ) ) )` |
-| post-selector, post-picker, media | `integer` | `'absint'`                                                                                                 |
-| media                             | `string`  | `[ Convert::class, 'to_media' ]`                                                                           |
-| date, datetime, time              | `string`  | `'sanitize_text_field'`                                                                                    |
-| focalpoint, richtext              |           | See their own sections below.                                                                              |
+**The schema** of a field is the registered `show_in_rest.schema` when there is one. Otherwise it comes from the field
+type's `get_schema` callback, see [Classic admin (PHP)](#classic-admin-php). The registered `type` always wins, and
+without a callback the schema is just the type.
 
-A cleared number is `null` after the conversion below, which deletes the value, so the registered default applies, and
-it never reaches the `sanitize_callback`. The block editor sends `null` too. A setting stores its registered default
-instead, and the `sanitize_callback` receives that.
+The `format` of a string says how it is sanitized. `email` and `date-time` are core's formats. `color`, `date`,
+`html-class`, `media`, `password`, `richtext`, `text`, `textarea`, `time` and `url` are the plugin's own, which core
+ignores. A registered schema of a string without a `format` keeps the field type's. Its `items` and `properties` don't:
+set their `format` yourself.
 
-### Conversion and sanitizing
-
-Every save on term, user and setting screens follows the same steps, the way core saves post meta through the REST API.
-Term and user screens first read only their fields from the form. When a meta key has no `sanitize_callback`, each
-submitted string is sanitized by its field type, and tags are stripped like core does for its own fields on these
-screens:
-
-| Field type                      | Sanitized with                                                       |
-| :------------------------------ | :------------------------------------------------------------------- |
-| richtext                        | `wp_kses_post()`, unless the user has `unfiltered_html`              |
-| email, url                      | `sanitize_email()`, `esc_url_raw()`                                  |
-| color, media                    | `Convert::to_color()`, `Convert::to_media()`                         |
-| color-palette, gradient-palette | `sanitize_html_class()`                                              |
-| password                        | Only checked for valid UTF-8                                         |
-| textarea, list, custom types    | `sanitize_textarea_field()`, which keeps line breaks and spaces      |
-| all other field types           | `sanitize_text_field()`, which also collapses spaces and line breaks |
-
-A key with a `sanitize_callback` is only checked for valid UTF-8 here: your callback decides. A custom field type that
-submits markup needs one. A meta key made on the meta definition screen gets its own `sanitize_callback`.
-
-A multibox and a custom field type may submit an array, and each item is sanitized on its own.
-
-1. **Conversion (the plugin):** `Convert::to_schema()` changes the submitted value to the shape of the field's schema.
-   It doesn't fix invalid content.
-    - An empty value is `null` (deleted, so the default applies), unless the schema is a string that accepts `''`.
-    - A checkbox's or toggle's `true`/`false` becomes `1`/`0` for an integer or number and `'1'`/`''` for a string. Any
-      of `true`, `1`, `'1'` and `'on'` reads as ticked, and `false`, `0`, `'0'`, `'false'` and `''` as unticked.
-    - Other values are converted to the shape of the field's schema, i.e. a list's lines to an array, a multibox array
-      to a string, a `"lat,lng"` string to an object or a date to the stored date format.
-2. **Type (core):** `rest_sanitize_value_from_schema()` converts the value to its type, i.e. `"10"` to `10`. The value
-   isn't validated on these screens yet: an invalid value, i.e. an option that doesn't exist, is stored as sanitized. In
-   the block editor, REST validates it.
-3. **Sanitizing (the developer):** the registered `sanitize_callback` runs last, when the value is stored. It must give
-   the same result when it runs on its own output, and have no side effects.
-
-**The schema** is the registered `show_in_rest.schema` when there is one. Otherwise, on term, user and setting screens,
-it comes from the field type's `get_schema` callback, see [Classic admin (PHP)](#classic-admin-php). The registered
-`type` always wins, and without a callback the schema is just the type:
-
-| Field type      | Type                 | Schema                                          |
-| :-------------- | :------------------- | :---------------------------------------------- |
-| radio, dropdown | `string`, `integer`… | `enum` with the option keys                     |
-| multibox        | `array`              | `items`: a string, `enum` with the option keys  |
-| list            | `array`              | `items`: a string                               |
-| date, datetime  | `string`             | `format: date-time`                             |
-| time            | `string`             | a `pattern` for `H:i` (core has no time format) |
+For an `array` or `object` key in the REST API without a schema of its own, the plugin adds the field type's at
+registration, as core needs the items of an array. Other keys keep what core does with their registered type.
 
 **Convert stored values first.** If you register a stricter `show_in_rest.schema`: once one post meta key is edited, the
 block editor sends all of them, and REST validates each value against its schema. A stored value that doesn't match it,
 i.e. an older date format or an option that no longer exists, then fails the save ("Updating failed"). Convert or delete
-such values before you register the schema.
+such values before you register the schema. A schema that refuses an empty string, i.e. an `enum` or a date format, also
+fails the save on posts where the key was never saved ([Trac #66377](https://core.trac.wordpress.org/ticket/66377)):
+give such a key a `default`.
 
-On setting screens, the conversion runs in `sanitize_option_{$option}` at priority 5, before the `sanitize_callback`.
+When a settings form is saved, the submitted value is prepared in `sanitize_option_{$option}` at priority 5, before the
+`sanitize_callback`. A setting written by your code isn't validated, like meta.
 
-Stored formats:
+### Dates and times
 
-| Field type | Stored value                                  |
-| :--------- | :-------------------------------------------- |
-| date       | `Y-m-d\T00:00:00`, i.e. `2026-09-13T00:00:00` |
-| datetime   | `Y-m-d\TH:i:s`, i.e. `2026-09-13T12:00:00`    |
-| time       | `H:i` (24-hour), i.e. `12:00`                 |
+| Field type | Stored value                               |
+| :--------- | :----------------------------------------- |
+| date       | `Y-m-d`, i.e. `2026-09-13`                 |
+| datetime   | `Y-m-d\TH:i:s`, i.e. `2026-09-13T12:00:00` |
+| time       | `H:i` (24-hour), i.e. `12:00`              |
 
-A datetime is a local time in the site's timezone, like in core: a value with a timezone is converted to it.
+Give a `default` in the stored format: until a value is saved, reading the meta or setting returns the default as you
+wrote it.
 
-Give a date, datetime or time `default` in the stored format: until a value is saved, reading the meta or setting
-returns the default as you wrote it.
+**Time zone.** No offset is stored: a value is a local time in the site's timezone, as core reads a post's date. A date
+or datetime with an offset is converted to it, so in Oslo `2026-12-31T23:30:00Z` is stored as `2027-01-01` by a date
+field. Changing the site's timezone leaves stored values as they are.
+
+**Controls.** The classic screens use the browser's own inputs, in the browser's format, and so does the block editor's
+time field. The block editor's date and datetime pickers follow the site like core's: a 12 or 24-hour clock from the
+time format, the order of day, month and year from the translation, and the first day of the week. The `is12Hour`,
+`dateOrder` and `startOfWeek` attributes override them. The classic screens and the block editor store the same formats.
+
+**Seconds.** Picking a day in an empty datetime field in the block editor takes the seconds from the clock, as core does
+for a post date. The classic screens show no seconds, so saving a datetime there sets them to `00`.
+
+**Your own layout.** A date or datetime is converted to the layout above, also with your own `show_in_rest.schema`. To
+keep another layout that code or the REST API writes, set `'format' => 'text'` in the schema, see [Schemas](#schemas).
+The controls still send the layout above.
+
+**Core behaviour to know about:**
+
+- Core's Date block, bound to a date or datetime, reads it as UTC: with the site in New York, `2026-12-31` shows as 30
+  December.
+- On WordPress 6.9, an empty datetime field in the block editor starts from the user's clock, not the site's.
+- A date that doesn't exist, i.e. `2026-02-30`, isn't refused: the layout is checked, as core does with a date and time.
+  The controls can't produce one, but code and a `default` can.
 
 ## Configuring fields
 
@@ -446,7 +481,8 @@ The section args are:
   block editor.
 - **priority** - (int) The display order of the section: lower numbers are displayed first. Default is 10.
 - **open** - (bool) Block editor only: opens the post panel the first time a user sees it. After that, the user's own
-  choice is kept, as for core's panels. Default is `false`, closed like most panels.
+  choice is kept, as for core's panels. On a user's very first visit to the block editor, the panel can stay closed
+  until the next visit. Default is `false`, closed like most panels.
 
 In the block editor, each section is displayed as a collapsible `<PluginDocumentSettingPanel>` panel (roughly the same
 as the `<PanelBody>` component) with the section description (if any) at the top, followed by the fields. Fields without
@@ -481,12 +517,12 @@ register_setting( 'my-settings-page', 'my_text', [
 
 ### Field types
 
-Notes for the field types that need them: what they store, the `sanitize_callback` to use and their attributes. The list
-of field types is in the [README](README.md#fields).
+Notes for the field types that need them: what they store and their attributes. The list of field types is in the
+[README](README.md#fields).
 
 #### Post selector and post picker
 
-Both store the post ID (integer): use `absint` as the `sanitize_callback`.
+Both store the post ID (integer).
 
 - `post-selector` is a hierarchical post selector: `TreeSelect` from `@wordpress/components` in the block editor, and
   core's `wp_dropdown_pages()` in classic admin (term, user and setting fields).
@@ -521,6 +557,21 @@ The following `attributes` are supported for `post-picker`:
 - **post_type** - (string) The post type to search. Default: current screen post type, or `'post'` if unavailable.
 - **placeholder** - (string) The placeholder of the search box. Default `'Search…'`.
 
+#### Multibox and list
+
+Stored as an array (`'type' => 'array'`), both hold **strings**, also for numbers: `[ 5, 7 ]` saved from code is stored
+as `[ '5', '7' ]`, and the REST API refuses numbers. To store integers, register your own schema, which puts the key in
+the REST API:
+
+```php
+'type'         => 'array',
+'show_in_rest' => [
+    'schema' => [
+        'items' => [ 'type' => 'integer' ],
+    ],
+],
+```
+
 #### Color palette and gradient palette
 
 The `color-palette` and `gradient-palette` field types let the author pick one of the color or gradient presets of the
@@ -530,13 +581,10 @@ Styles. They have no custom color or gradient, use `color` for a free color.
 
 The stored value is the **slug** of the preset, i.e. `contrast` or `gradient-5`, like a block's `backgroundColor`, and
 `''` when the choice is cleared. What to do with the slug (a class, a CSS variable) is up to the code that reads it. A
-slug the theme no longer has shows nothing selected, and is kept until the author picks another one. Use
-`sanitize_html_class()` in the `sanitize_callback`, wrapped in a closure, see
-[Recommended args per field type](#recommended-args-per-field-type).
+slug the theme no longer has shows nothing selected, and is kept until the author picks another one.
 
 ```php
-'sanitize_callback' => fn( $value ) => sanitize_html_class( $value ),
-'field'             => [
+'field' => [
     'type'    => 'color-palette',
     'options' => [ 'accent-3', 'contrast', 'base' ], // Optional.
 ],
@@ -555,12 +603,11 @@ gradients.
 The `media` field type lets the author pick an image and/or video from the media library, in the block editor and in
 classic admin (term, user and setting fields). The registered meta `type` decides what is stored:
 
-- `'type' => 'integer'` stores the **attachment ID** (use `absint` as the `sanitize_callback`).
+- `'type' => 'integer'` stores the **attachment ID**.
 - `'type' => 'string'` stores **either** an attachment ID **or** an external media URL, chosen per post, and adds an
-  "Insert from URL" action to the field, in the block editor and in classic admin. Use `Convert::to_media()` as the
-  `sanitize_callback`: a string of digits is an attachment ID, anything else is sanitized as a URL. An external video
-  must be a direct link to a video file, as embedded (oEmbed) videos are not supported. Only the `integer` and `string`
-  meta types are supported.
+  "Insert from URL" action to the field, in the block editor and in classic admin. A string of digits is an attachment
+  ID, anything else is sanitized as a URL. An external video must be a direct link to a video file, as embedded (oEmbed)
+  videos are not supported. Only the `integer` and `string` meta types are supported.
 
 An external URL is checked against `accept` in the editor by the MIME type of its file extension: a known type the field
 doesn't accept is rejected with a notice, and a URL without a known extension is accepted. Nothing is checked on the
@@ -572,9 +619,6 @@ The following `attributes` are supported for `media`:
 - **accept** - (string) A comma-delimited list of MIME types that restricts the selectable media, e.g. `image/*`,
   `video/*` or `image/png,video/mp4`. Default: `image/*,video/*`.
 - **data-size** - (string) The image size displayed in classic admin. Default `large`.
-
-The picker needs **WordPress 6.8** or later for its intended look. Older versions render the Replace button as a plain
-toolbar-style button.
 
 ```php
 'field' => [
@@ -589,19 +633,18 @@ The `richtext` field type renders a classic (TinyMCE + Quicktags) editor for ter
 is **not available for post meta** — post content already has the full block editor available via its own React panel.
 
 ```php
-'sanitize_callback' => fn( $value ) => current_user_can( 'unfiltered_html' ) ? $value : wp_kses_post( $value ),
-'field'             => [
+'field' => [
     'type'    => 'richtext',
     'section' => 'my-section',
 ],
 ```
 
-**A `sanitize_callback` matters more here than for other field types.** `textarea` and `list` escape the stored value on
-every render, so a missing callback only stores markup for whatever else reads the meta, i.e. your theme. `richtext`
-can't do that: preserving real HTML through re-renders is the point of the field, so whatever is stored is rendered live
-inside the TinyMCE editor. A weak callback is a genuine stored-XSS risk. The pattern above mirrors how WordPress core
-treats `post_content`: users with the `unfiltered_html` capability can save raw HTML, everyone else is filtered through
-`wp_kses_post()`. Without a callback, term and user screens do the same, but setting pages store the value as typed.
+The plugin's `sanitize_callback` treats rich text like core treats `post_content`: users with the `unfiltered_html`
+capability can save any HTML, everyone else is filtered through `wp_kses_post()`.
+
+**Take care with a callback of your own.** `textarea` and `list` escape the stored value on every render, but `richtext`
+can't: preserving real HTML through re-renders is the point of the field, so whatever is stored is rendered live inside
+the TinyMCE editor. A weak callback is a genuine stored-XSS risk.
 
 The following properties are supported inside the `field` array for `richtext`:
 
@@ -719,8 +762,9 @@ Fields of one group can be registered for different settings pages; only the fie
 #### Focal point storage
 
 A focal point is a pair of x and y fractions of the media width and height, from `0` to `1` (`0.5` and `0.5` is the
-center), the same as the core focal point picker. The registered meta `type` and `sanitize_callback` decide how it is
-stored, and `Convert::to_focalpoint( $value, $type )` converts any of the formats below to the given one:
+center), the same as the core focal point picker. The registered meta `type` decides how it is stored. For another
+format, i.e. CSS, or to round and clamp values from code, register a `sanitize_callback` that uses
+`Convert::to_focalpoint( $value, $type )`, which converts any of the formats below to the given one:
 
 | Meta `type` | `$type` argument | Stored value        | Sanitize callback                                            |
 | ----------- | ---------------- | ------------------- | ------------------------------------------------------------ |
@@ -729,31 +773,8 @@ stored, and `Convert::to_focalpoint( $value, $type )` converts any of the format
 | `object`    | `object`         | `[ 'x' => 0.5, … ]` | `fn( $value ) => Convert::to_focalpoint( $value, 'object' )` |
 | `array`     | `array`          | `[ 0.5, 0.25 ]`     | `fn( $value ) => Convert::to_focalpoint( $value, 'array' )`  |
 
-The `css` format is ready for use in the `object-position` and `background-position` CSS properties. An `object` or
-`array` meta type needs a schema in `show_in_rest`. For `object`:
-
-```php
-'show_in_rest' => [
-    'schema' => [
-        'type'       => 'object',
-        'properties' => [
-            'x' => [ 'type' => 'number' ],
-            'y' => [ 'type' => 'number' ],
-        ],
-    ],
-],
-```
-
-and for `array`, where core requires the `items` schema:
-
-```php
-'show_in_rest' => [
-    'schema' => [
-        'type'  => 'array',
-        'items' => [ 'type' => 'number' ],
-    ],
-],
-```
+The `css` format is ready for use in the `object-position` and `background-position` CSS properties. The plugin adds the
+schema of an `object` or `array` key in the REST API.
 
 `Convert::to_focalpoint()` can also be used directly as a `sanitize_callback`, but only for the default `string` format.
 A `sanitize_callback` receives the meta key as the second argument, so don't use it directly for a meta key named
@@ -767,14 +788,14 @@ WP-CLI.
 
 The same field type looks and behaves the same in both, with these differences, each for a reason:
 
-| Field type or property              | Difference                                                                                        | Reason                                                                     |
-| :---------------------------------- | :------------------------------------------------------------------------------------------------ | :------------------------------------------------------------------------- |
-| `richtext`                          | Classic admin only.                                                                               | No rich text control outside blocks.                                       |
-| `post-selector`                     | The classic admin also takes any other `wp_dropdown_pages()` argument in its attributes.          | The block editor builds its own tree from REST records.                    |
-| `focalpoint` without a `bind`       | A focal point for the featured image in the block editor. Classic admin has nothing to show.      | Only a post has a featured image.                                          |
-| `color-palette`, `gradient-palette` | The classic admin has a Clear button for gradients too, and native tooltips.                      | Core's own palette markup, without React.                                  |
-| `dropdown`                          | A menu of buttons in the block editor and a native `<select>` in the classic admin.               | Intended: both can become customizable selects when browsers support them. |
-| `date`, `datetime`                  | `attributes` `startOfWeek`, `is12Hour` and `dateOrder` (WordPress 6.7+) only in the block editor. | Classic admin uses native browser inputs, which follow the user's locale.  |
+| Field type or property              | Difference                                                                                   | Reason                                                                     |
+| :---------------------------------- | :------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------- |
+| `richtext`                          | Classic admin only.                                                                          | No rich text control outside blocks.                                       |
+| `post-selector`                     | The classic admin also takes any other `wp_dropdown_pages()` argument in its attributes.     | The block editor builds its own tree from REST records.                    |
+| `focalpoint` without a `bind`       | A focal point for the featured image in the block editor. Classic admin has nothing to show. | Only a post has a featured image.                                          |
+| `color-palette`, `gradient-palette` | The classic admin has a Clear button for gradients too, and native tooltips.                 | Core's own palette markup, without React.                                  |
+| `dropdown`                          | A menu of buttons in the block editor and a native `<select>` in the classic admin.          | Intended: both can become customizable selects when browsers support them. |
+| `date`, `datetime`                  | `attributes` `startOfWeek`, `is12Hour` and `dateOrder` only in the block editor.             | Classic admin uses native browser inputs, which follow the user's locale.  |
 
 A `color` field stores `#rrggbb`, or `#rrggbbaa` below full opacity. Its picker has an opacity slider in both, and
 `'attributes' => [ 'enableAlpha' => false ]` removes it. A field with WordPress's `sanitize_hex_color()` as its
@@ -863,10 +884,14 @@ function ( string $key, array $args ): void {
 }
 ```
 
-The optional schema callback returns the REST schema of your field type's value for the registered meta or setting args.
-Term, user and setting saves convert the value with it, see [Conversion and sanitizing](#conversion-and-sanitizing).
-Return only what the field type adds, i.e. an `enum` or `items`: the registered `type` is added and always wins. Return
-`[]` for a type your field doesn't fit. A registered `show_in_rest.schema` replaces it.
+The optional schema callback returns a fragment of core's REST schema for your field type's value, given the registered
+meta or setting args. Every save converts and sanitizes the value with it, and the screens validate it, see
+[Sanitizing](#sanitizing). Return only what the field type adds, i.e. `items` or a `format`: the registered `type` is
+added and always wins. Return `[]` for a type your field doesn't fit. A registered `show_in_rest.schema` replaces it,
+but a string schema without a `format` keeps yours. A string without a `format` is stripped of tags: a field that
+submits markup needs the `richtext` format or its own `sanitize_callback`.
+
+Add your field type on every request, not only in the admin: the REST API, cron and WP-CLI save values too.
 
 ```php
 /**
@@ -968,7 +993,7 @@ already renders it, so you only need to handle it yourself if you display the de
 
 The optional `enqueue_control` callback runs on `enqueue_block_editor_assets`, so it can register and enqueue your
 script in one `wp_enqueue_script()` call. Like the classic one, it runs once for each field of its type. Its `$args` are
-the field's args as sent to the block editor (`type`, `label`, `description`, `single`, `field`).
+the field's args as sent to the block editor (`type`, `label`, `description`, `single`, `field`, `schema`).
 
 ## Hooks
 
@@ -1014,6 +1039,8 @@ sections added with `add_settings_section()` directly. Only the label, descripti
 and order stay as registered. `peroks_meta_fields_columns/render_section` only applies to term and user sections, the
 ones with peroks-meta-fields-columns markup.
 
+`peroks_meta_fields_columns/render_field_label` doesn't apply to setting fields, as core prints their labels.
+
 #### Field-type attribute and render filters
 
 | Hook                                                     | Description                                                                                                                                                        |
@@ -1021,6 +1048,9 @@ ones with peroks-meta-fields-columns markup.
 | `peroks_meta_fields_columns/field_control_args`          | Filter the `field` args before an admin control is rendered or a post meta field is sent to the block editor. Receives `$field, $field_type, $key, $value, $args`. |
 | `peroks_meta_fields_columns/{field_type}/attributes`     | Filter the attributes array before rendering the control.                                                                                                          |
 | `peroks_meta_fields_columns/{field_type}/render_control` | Filter the control after rendering.                                                                                                                                |
+
+The two `{field_type}` filters are applied by the built-in controls. A custom field type has them only if its control
+applies them itself.
 
 `peroks_meta_fields_columns/field_control_args` only filters a field's `field` args (attributes, options etc.) when it
 is rendered, and must return them as an array. The registered args are passed as its last argument, read-only. For post
@@ -1063,11 +1093,11 @@ add_filter( 'register_meta_args', function ( array $args, array $defaults, strin
 
 #### Other filters
 
-| Hook                                               | Description                                                                                                                                     |
-| :------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `peroks_meta_fields_columns/term/store_meta_value` | Filter a term meta value before it is saved. A key's `sanitize_callback` runs after this filter. Receives `$value, $term_id, $meta_key, $args`. |
-| `peroks_meta_fields_columns/user/store_meta_value` | Filter a user meta value before it is saved. A key's `sanitize_callback` runs after this filter. Receives `$value, $user_id, $meta_key, $args`. |
-| `peroks_meta_fields_columns/separator`             | Filter the separator used to split or join string/array values. Receives `$separator, $field_type, $args`.                                      |
+| Hook                                               | Description                                                                                                                                                                                                                                                       |
+| :------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `peroks_meta_fields_columns/term/store_meta_value` | Filter a term meta value from the term screens before it is saved, or return null to delete it. It only runs for a submitted, valid value, already converted to its type. The `sanitize_callback` runs after this. Receives `$value, $term_id, $meta_key, $args`. |
+| `peroks_meta_fields_columns/user/store_meta_value` | Filter a user meta value from the user screens before it is saved, or return null to delete it. It only runs for a submitted, valid value, already converted to its type. The `sanitize_callback` runs after this. Receives `$value, $user_id, $meta_key, $args`. |
+| `peroks_meta_fields_columns/separator`             | Filter the separator used to split or join string/array values. Receives `$separator, $field_type, $args`.                                                                                                                                                        |
 
 ### JavaScript filters
 
@@ -1260,7 +1290,8 @@ For demo fields and columns, symlink `dev/demo-fields.php` into the site's `mu-p
 ### Releases
 
 Pushing a version tag, i.e. `2.0.0`, builds the plugin and commits it to the WordPress.org Subversion repository
-(`.github/workflows/release.yml`). `.distignore` lists what stays out of a release.
+(`.github/workflows/release.yml`). It runs the CI checks first, and stops if one fails or if the tag differs from the
+version in the plugin header. `.distignore` lists what stays out of a release.
 
 ### Architecture
 
@@ -1268,16 +1299,16 @@ Where things live:
 
 ```
 peroks-meta-fields-columns.php  Entry point: autoloader, class runner
-inc/                            PHP classes: setup, fields and columns per object type, rendering, schemas, conversion
+inc/                            PHP classes: setup, fields and columns per object type, rendering, schemas, sanitizing
 inc/admin/                      PHP classes of the meta definition screen: definitions, validation, registration and abilities
 src/admin/                      The meta definition screen (React), calls the abilities through the REST API
 src/editor/                     Block editor post meta panel (React), a script per field type
 src/classic/                    Classic admin scripts (vanilla JS) enhancing the PHP rendered controls
 src/shared/                     Modules shared by both
-dev/                            Demo fields, not released
+dev/                            Demo and test fields, not released
 build/                          wp-scripts output, never edit directly
 ```
 
-Each field type is a script and style of its own, enqueued by the type's `enqueue_control` callback only on screens with
-a field of that type. Classic control scripts that take part in bindings depend on `peroks-meta-fields-columns-classic`,
-which exposes `window.peroksMetaFieldsColumns.bindings`.
+A field type's script and style are enqueued by its `enqueue_control` callback, only on screens with a field of that
+type. Some types need none. Classic control scripts that listen to bindings depend on
+`peroks-meta-fields-columns-classic`, which exposes `window.peroksMetaFieldsColumns.bindings`.

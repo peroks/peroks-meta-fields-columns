@@ -8,8 +8,6 @@
 declare( strict_types = 1 );
 namespace Peroks\Meta_Fields_Columns;
 
-use WP_Error;
-
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -182,7 +180,7 @@ class Utils {
 	 *
 	 * @param array $args The meta or setting args.
 	 *
-	 * @return string The field section key or an empty string if not present.
+	 * @return string The field section key, or 'default' if not present.
 	 */
 	public static function get_field_section( array $args ): string {
 		if ( is_string( $args['field']['section'] ?? null ) ) {
@@ -210,7 +208,7 @@ class Utils {
 	}
 
 	/**
-	 * Resolves the option keys for a set of select/radio/checkbox options.
+	 * Resolves the option keys for the options of a radio, dropdown or multibox field.
 	 *
 	 * Options are given as $key => $value pairs. By default ('auto'), when an options array's
 	 * keys are purely sequential integers starting at 0 — indistinguishable from a plain,
@@ -254,31 +252,6 @@ class Utils {
 	}
 
 	/**
-	 * Gets the value to store for a submitted field value.
-	 *
-	 * Used before writing, like a REST save of post meta: the value is converted to the schema's shape, i.e. a list's
-	 * lines to an array, then to its type with core's rest_sanitize_value_from_schema(). It isn't validated: an invalid
-	 * value, i.e. an option that doesn't exist, is stored as sanitized. The developer's sanitize_callback runs last,
-	 * when the value is stored. Before reading, i.e. for a control, Render converts the stored value instead.
-	 *
-	 * @param mixed $value The submitted value.
-	 * @param array $args The meta or setting args.
-	 *
-	 * @return mixed The value to store, or null for an empty value (deleted, so the default applies).
-	 */
-	public static function get_storable_value( mixed $value, array $args ): mixed {
-		$schema = Schema::for_field( $args );
-		$value  = Convert::to_schema( $value, $schema, static::get_field_separator( $args ) );
-
-		if ( isset( $value ) ) {
-			// Only a registered schema with anyOf, oneOf or uniqueItems can fail here; then the converted value is kept.
-			$sanitized = rest_sanitize_value_from_schema( $value, $schema );
-			return $sanitized instanceof WP_Error ? $value : $sanitized;
-		}
-		return $value;
-	}
-
-	/**
 	 * Generates a field class from the given field type.
 	 *
 	 * @param string $field_type The field type.
@@ -304,7 +277,7 @@ class Utils {
 	 * @param array  $args The meta or setting args.
 	 * @param string $fallback The fallback class to use when no attribute class is set.
 	 *
-	 * @return string The field class.
+	 * @return string The field control class.
 	 */
 	public static function get_field_control_class( array $args, string $fallback = '' ): string {
 		$field_type  = static::get_field_type( $args );
@@ -542,5 +515,35 @@ class Utils {
 	public static function insert_column( array &$columns, array $insert, array $meta_args ): void {
 		$index   = static::get_column_position( $columns, $meta_args );
 		$columns = array_merge( array_slice( $columns, 0, $index ), $insert, array_slice( $columns, $index ) );
+	}
+
+	/**
+	 * Checks if a string, or every string in an array, is valid UTF-8.
+	 *
+	 * @param mixed $value The value.
+	 *
+	 * @return bool False if a string is invalid, true otherwise, also for other types.
+	 */
+	public static function is_valid_utf8( mixed $value ): bool {
+		if ( is_array( $value ) ) {
+			return array_all( $value, [ static::class, 'is_valid_utf8' ] );
+		}
+
+		// Like core, only a string on a UTF-8 site is checked.
+		return is_string( $value ) && is_utf8_charset() ? wp_is_valid_utf8( $value ) : true;
+	}
+
+	/**
+	 * Checks for a WP_Error at any depth. Core leaves one in the place of each part that it refuses.
+	 *
+	 * @param mixed $value The value.
+	 *
+	 * @return bool True if the value is or holds a WP_Error.
+	 */
+	public static function has_error( mixed $value ): bool {
+		if ( is_array( $value ) ) {
+			return array_any( $value, [ static::class, 'has_error' ] );
+		}
+		return is_wp_error( $value );
 	}
 }

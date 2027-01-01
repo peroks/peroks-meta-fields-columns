@@ -1,6 +1,6 @@
 /**
  * A hex color with an optional alpha channel, framework-agnostic: #rrggbb is opaque and #rrggbbaa has an opacity below 1,
- * like the value of the block editor's color field and the PHP Convert::to_color() sanitize callback.
+ * like the value of the block editor's color field and the PHP Convert::to_color() converter.
  */
 
 /** A color split into its #rrggbb base, empty if the value has none, and its opacity from 0 to 1. */

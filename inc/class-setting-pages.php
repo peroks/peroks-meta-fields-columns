@@ -47,20 +47,18 @@ class Setting_Pages {
 	public array $args;
 
 	/**
-	 * Registers a submenu settings page and returns its instance.
+	 * Registers a settings page and returns its instance.
 	 *
-	 * This function and the `add_*` methods of its returned instance should be
-	 * called during the `init` action at the latest in order to register the
-	 * settings (options) with their default values BEFORE they are used with
-	 * `get_option()` elsewhere in your code.
+	 * Register the page's settings with `register_setting()` during the `init` action at the latest, so their default
+	 * values are in place BEFORE they are used with `get_option()` elsewhere in your code.
 	 *
 	 * The registered settings are not only used in the admin area but also
 	 * on the frontend and in REST API responses as well. Therefore, don't
 	 * use `is_admin()` to limit execution to the admin.
 	 *
-	 * The actual settings submenu/page and the settings fields are only created
-	 * during the `admin_menu` action. This is handled internally, so you can
-	 * call this function and the `add_*` methods earlier without problems.
+	 * The actual settings submenu/page is only created during the `admin_menu`
+	 * action. This is handled internally, so you can call this function earlier
+	 * without problems.
 	 *
 	 * @param string $slug The settings page slug.
 	 * @param array  $args The settings page arguments keyed by: menu_type, menu_title, page_title, page_description,
@@ -117,7 +115,7 @@ class Setting_Pages {
 			'plugin_basename'    => '',
 		] );
 
-		// Adds the submenu page to the admin menu.
+		// Adds the page to the admin menu.
 		add_action( 'admin_menu', [ $this, 'add_menu' ] );
 
 		// Core requires manage_options to save any settings group, unless the group's capability is filtered.
@@ -152,7 +150,7 @@ class Setting_Pages {
 	}
 
 	/**
-	 * Adds a submenu page to the admin menu.
+	 * Adds the settings page to the admin menu, with a top-level item of its own for a `top-menu`.
 	 */
 	public function add_menu(): void {
 		// Create a top-level menu page.

@@ -4,7 +4,7 @@ Tags: custom fields, post meta, term meta, user meta, admin columns
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 2.0.0
+Stable tag: 2.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -12,7 +12,7 @@ Display admin fields and table columns for post, term and user meta, both new an
 
 == Description ==
 
-Edit post, term and user meta on admin screens, and see it in columns you can sort and search, whether the meta key is new or already registered:
+Edit post, term and user meta in the WordPress admin, and see it in columns you can sort and search, whether the meta key is new or already registered:
 
 * **New meta:** Create your own meta keys in the WordPress admin, with a field, a column or both.
 * **Existing meta:** Select meta keys that core, themes or plugins already register, and display them as fields, columns or both.
@@ -24,7 +24,7 @@ Edit post, term and user meta on admin screens, and see it in columns you can so
 
 Go to **Settings > Peroks Meta Fields and Columns**, the meta definition screen, and use **Add new** to add a field, a column or both to post, term or user meta. A definition either
 
-* **uses a meta key that is already registered**: the field and/or column is added, and the registration keeps its own type, sanitizing and permissions, or
+* **uses a meta key that is already registered**: the field and/or column is added, and the registration keeps its own type and permissions. It keeps its own sanitizing too, and a field without one is sanitized by its field type, or
 * **defines a new meta key**: the label, value type and default value are set here, and the plugin registers the key with a sanitize callback that matches the field type, and a check that the user may edit the post, term or user.
 
 Fields and columns apply to the post types or taxonomies you choose. A column can have its own name and position, be sortable and searchable, and be hidden by default. Fields and columns that code defines are listed on the screen too, marked with a lock. You can move the definitions to another site with the import and export tab.
@@ -86,6 +86,10 @@ The field and the column are removed. Meta values that are already stored are ke
 
 Yes. Copy the JSON of the definitions or download it as a file on the Import / export tab, and paste it or choose the file on the other site. A definition with problems, such as a meta key that is already defined, is skipped and listed.
 
+= How are dates and times stored? =
+
+As picked, in the site's time zone and without the zone itself: a date as 2026-09-13, a date and time as 2026-09-13T12:00:00 and a time as 12:00. Changing the site's time zone doesn't change them. The block editor's date and datetime pickers follow the site's time format and first day of the week. Its time field and the classic screens follow the browser's format.
+
 = Does it work on multisite? =
 
 Yes. Network activation works, and everything is per site, except user fields: user meta is shared by the whole network.
@@ -104,7 +108,7 @@ The meta key must be registered with `show_in_rest`, and you must be allowed to 
 
 = Does the plugin sanitize values or check permissions? =
 
-A post, term or user meta field is only shown to a user who may edit it, but a column shows its value to everyone who can see the list. For a meta key you define on the meta definition screen the plugin registers a sanitize callback that matches the field type, and a check that the user may edit the post, term or user. For meta and settings you register in code the rules are yours: register a `sanitize_callback` for every meta key and setting, and an `auth_callback` to restrict who can edit a meta key. Without a `sanitize_callback`, term and user screens sanitize a value by its field type. A setting page can be saved by users with its `capability`, `manage_options` by default.
+The value of every field is sanitized by its field type, and the term, user and setting screens don't save an invalid one, i.e. a wrong email address. A meta key or setting you register in code with its own `sanitize_callback` uses that instead. A post, term or user meta field is only shown to a user who may edit it, except on the Add New Term form, which shows every field but saves only those the user may edit. A column shows its value to everyone who can see the list. For a meta key you define on the meta definition screen the plugin also checks that the user may edit the post, term or user. For meta you register in code, register an `auth_callback` to restrict who can edit a key. A setting page can be saved by users with its `capability`, `manage_options` by default.
 
 == Screenshots ==
 
@@ -115,6 +119,19 @@ A post, term or user meta field is only shown to a user who may edit it, but a c
 5. Sortable columns in the post list table.
 
 == Changelog ==
+
+= 2.1.0 =
+* Every field without a `sanitize_callback` of its own is sanitized by its field type, whether it is saved from a screen, the block editor, the REST API or code.
+* The term, user and setting screens don't save an invalid value.
+* An empty dropdown or radio choice on the term and user screens is now saved as empty, as core does, so a registered default no longer returns.
+* The REST API no longer checks the value of a key made on the meta definition screen against its options, or the format of its date or time.
+* Fixed: a date, time, radio or dropdown field made on the meta definition screen without a default could make the block editor show "Updating failed".
+* Fixed: saving a term, user or setting screen could change a password holding an HTML entity, i.e. `&amp;`.
+* Spaces at either end of a password are removed when it is saved.
+* A date field stores the date alone, i.e. `2026-09-13`.
+* The block editor's date pickers follow the site's time format, date order and first day of the week.
+* Fixed: the classic screens ignored a time zone offset in a date, and showed a date that doesn't exist as another one.
+* Fixed: a multibox setting without a default could show a choice as ticked before it was first saved, and saving stored it.
 
 = 2.0.0 =
 * Initial public release, numbered 2.0.0 because it follows a private 1.x plugin.

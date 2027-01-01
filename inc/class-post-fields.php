@@ -75,12 +75,12 @@ class Post_Fields extends Base_Sections {
 	/**
 	 * Gets the supported post meta field types.
 	 *
-	 * There are no backend render callbacks for post meta fields as they are
-	 * rendered in the block editor post panel on the frontend. You can use the
-	 * frontend 'peroksMetaFieldsColumns.editor.RenderField' filter to override default
-	 * rendering or add your own custom field types.
+	 * Post meta fields have no PHP render callbacks, as they are rendered in
+	 * JavaScript, in the block editor's post panel. Use the JavaScript filter
+	 * 'peroksMetaFieldsColumns.editor.RenderField' to override the default
+	 * rendering or to add your own custom field types.
 	 *
-	 * Custom field types must also be added on the backend using the
+	 * Custom field types must also be added in PHP using the
 	 * 'peroks_meta_fields_columns/post/field_types' filter. A field type's optional
 	 * 'enqueue_control' callback enqueues its scripts and styles, i.e. the script
 	 * adding its filter, for each field on the screen.
@@ -299,7 +299,7 @@ class Post_Fields extends Base_Sections {
 
 				// The editor renders the description as HTML, like the classic screens.
 				$args['description'] = Utils::kses_description( Utils::get_description( $args ) );
-				$args['schema']      = Schema::for_editor( $schema );
+				$args['schema']      = Schema::add_accepts_empty( $schema );
 
 				// The attributes are HTML attributes, like on the classic screens: the editor gets them as React props.
 				if ( isset( $args['field']['attributes'] ) ) {

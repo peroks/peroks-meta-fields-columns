@@ -1,6 +1,6 @@
 /**
  * Focal point parsing, framework-agnostic — mirrors the PHP
- * Convert::to_focalpoint() sanitize callback. x and y are fractions of the media
+ * Convert::to_focalpoint() converter. x and y are fractions of the media
  * width and height, i.e. { x: 0.5, y: 0.5 } is the center.
  */
 

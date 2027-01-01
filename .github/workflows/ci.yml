@@ -4,6 +4,7 @@ on:
     pull_request:
     push:
         branches: [main]
+    workflow_call:
 
 permissions:
     contents: read
@@ -29,7 +30,7 @@ jobs:
               run: |
                   header=$(sed -n 's/^ \* Version: *//p' peroks-meta-fields-columns.php)
                   stable=$(sed -n 's/^Stable tag: *//p' readme.txt)
-                  changelog=$(sed -n 's/^## //p' CHANGELOG.md | head -n 1)
+                  changelog=$(sed -n 's/^## \[\([^]]*\)\].*/\1/p' CHANGELOG.md | head -n 1)
                   echo "Header: $header, Stable tag: $stable, changelog: $changelog"
                   test "$header" = "$stable"
                   test "$header" = "$changelog"

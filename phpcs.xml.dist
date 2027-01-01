@@ -33,8 +33,14 @@
 		</properties>
 	</rule>
 
-	<!-- The plugin directory review flags what its security sniffs find, i.e. filter_input() without a sanitizing filter. -->
+	<!-- The plugin directory review's security sniffs, without those for our own includes. -->
 	<rule ref="WordPressVIPMinimum">
+		<exclude name="WordPressVIPMinimum.Files.IncludingFile.NotAbsolutePath" />
 		<exclude name="WordPressVIPMinimum.Files.IncludingFile.UsingVariable" />
+	</rule>
+
+	<!-- WordPressVIPMinimum turns this check off. -->
+	<rule ref="WordPress.Security.ValidatedSanitizedInput.MissingUnslash">
+		<severity>5</severity>
 	</rule>
 </ruleset>

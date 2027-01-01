@@ -8,7 +8,6 @@
 declare( strict_types = 1 );
 namespace Peroks\Meta_Fields_Columns;
 
-use DateTime;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
@@ -51,18 +50,9 @@ class Validator {
 			$problems[] = __( 'Add a field, a column or both.', 'peroks-meta-fields-columns' );
 		}
 
-		// The default is cleaned the way a saved value is.
+		// The default is checked and cleaned the way a saved value is.
 		if ( $meta && ! is_null( $meta['default'] ) ) {
 			$meta['default'] = $this->clean_default( $meta, $field, $problems );
-		}
-
-		// Core refuses to register meta with a default that its schema does not accept, i.e. one that is not an option.
-		if ( $meta && ! is_null( $meta['default'] ) ) {
-			$valid = rest_validate_value_from_schema( $meta['default'], Field_Types::get_schema( $meta, $field ), __( 'The default value', 'peroks-meta-fields-columns' ) );
-
-			if ( is_wp_error( $valid ) ) {
-				$problems[] = $valid->get_error_message();
-			}
 		}
 
 		array_push( $problems, ...$this->validate_subtypes( $object_type, $subtypes ) );
@@ -88,17 +78,15 @@ class Validator {
 	}
 
 	/**
-	 * Cleans a default value with the sanitize callback of its field type, as a saved value is, so that a textarea keeps
-	 * its line breaks and a rich text its markup.
+	 * Checks the default against the schema of the field type, then sanitizes it like a saved value, in core's order.
 	 *
-	 * A default that the callback empties, i.e. an email that is none, is a problem. So is a time that doesn't exist,
-	 * as the REST schema of a time only checks the digits.
+	 * Core refuses to register meta with a default that its schema does not accept.
 	 *
-	 * @param array      $meta     The meta type and default of a new meta key.
+	 * @param array      $meta     The meta type and default.
 	 * @param array|null $field    The field of the definition.
-	 * @param string[]   $problems The problems found so far, added to by reference.
+	 * @param string[]   $problems The problems found, added to.
 	 *
-	 * @return mixed The cleaned default, or null when the field type cannot store the value type.
+	 * @return mixed The cleaned default, the submitted one if invalid, or null for a meta type the field can't store.
 	 */
 	protected function clean_default( array $meta, array|null $field, array &$problems ): mixed {
 		$field_type = Field_Types::get( $field['type'] ?? '' );
@@ -108,18 +96,31 @@ class Validator {
 			return null;
 		}
 
-		$default  = $meta['default'];
-		$clean    = Sanitizers::get_sanitize_callback( $field['type'] ?? null, $meta['type'] )( $default );
-		$is_time  = 'time' === ( $field['type'] ?? '' );
-		$time     = $is_time ? DateTime::createFromFormat( '!H:i', $default ) : null;
-		$is_valid = '' !== $clean && ( ! $is_time || ( $time && $time->format( 'H:i' ) === $default ) );
+		$default         = $meta['default'];
+		$schema          = Field_Types::get_schema( $meta, $field );
+		$name            = __( 'The default value', 'peroks-meta-fields-columns' );
+		$valid           = rest_validate_value_from_schema( $default, $schema, $name );
+		$invalid_message = __( 'The default value is not valid for this field type.', 'peroks-meta-fields-columns' );
 
-		if ( $is_valid ) {
-			return $clean;
+		if ( is_wp_error( $valid ) ) {
+			// Core's message for a pattern only quotes the regular expression.
+			$is_pattern = 'rest_invalid_pattern' === $valid->get_error_code();
+			$problems[] = $is_pattern ? $invalid_message : $valid->get_error_message();
+			return $default;
 		}
 
-		$problems[] = __( 'The default value is not valid for this field type.', 'peroks-meta-fields-columns' );
-		return $default;
+		$schema_args = [
+			'type'         => $meta['type'],
+			'show_in_rest' => [ 'schema' => $schema ],
+		];
+
+		$clean = Sanitizer::sanitize( $default, $schema_args );
+
+		if ( '' === $clean ) {
+			$problems[] = $invalid_message;
+			return $default;
+		}
+		return $clean;
 	}
 
 	/**
@@ -401,7 +402,7 @@ class Validator {
 	}
 
 	/**
-	 * Normalizes the options of a dropdown, radio buttons or checkboxes field.
+	 * Normalizes the options of a radio, dropdown or multibox field.
 	 *
 	 * @param array      $options    The submitted options, a list of value and label pairs.
 	 * @param array      $field_type The field type.

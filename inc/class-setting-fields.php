@@ -157,30 +157,63 @@ class Setting_Fields extends Base_Fields {
 			'class'     => Utils::get_field_class( Utils::get_field_type( $args ) ),
 		] );
 
-		// Before the developer's sanitize_callback, which is added with the default priority.
-		add_filter( "sanitize_option_{$key}", function ( mixed $value ) use ( $args ): mixed {
-			return static::prepare_value( $value, $args );
-		}, 5 );
+		// Settings forms are saved on the options.php screen.
+		if ( 'options' === $this->screen->id ) {
+			// Prepare only the submitted value: core can run the filter again on the result, and other code can
+			// write the option.
+			$prepare = function ( mixed $value, string $option, mixed $original ) use ( $key, $args ): mixed {
+				// Read like options.php does, which checks the nonce. Only compared here, never stored.
+				// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput
+				$submitted = wp_unslash( $_POST[ $key ] ?? null );
+				$submitted = is_string( $submitted ) ? trim( $submitted ) : $submitted;
+
+				// $original is the value core was asked to save, before any filter, not the stored one.
+				return $original === $submitted ? static::prepare_value( $value, $key, $args ) : $value;
+			};
+
+			// Before the sanitize_callback, which is added with the default priority.
+			add_filter( "sanitize_option_{$key}", $prepare, 5, 3 );
+		}
 	}
 
 	/**
-	 * Converts a setting value before it's stored, like a REST save of post meta.
+	 * Converts, validates and sanitizes a submitted setting value before it's stored, like the block editor and REST do.
 	 *
-	 * An empty value (null) becomes the registered default.
+	 * An empty value (null) becomes the registered default. An invalid value keeps the current one and adds a settings
+	 * error, like core's sanitize_option() does.
 	 *
-	 * @param mixed $value The submitted value.
-	 * @param array $args The setting arguments.
+	 * @param mixed  $value The submitted value.
+	 * @param string $key The setting key (option name).
+	 * @param array  $args The setting arguments.
 	 *
 	 * @return mixed The value to store.
 	 */
-	protected static function prepare_value( mixed $value, array $args ): mixed {
-		// An unticked checkbox, toggle or multibox isn't submitted, like in read_submitted_values().
+	protected static function prepare_value( mixed $value, string $key, array $args ): mixed {
+		// An unticked checkbox, toggle or multibox isn't submitted, like on the term and user screens.
 		$value = match ( Utils::get_field_type( $args ) ) {
 			'checkbox',
 			'toggle'    => $value ?? false,
 			'multibox'  => $value ?? [],
 			default     => $value,
 		};
-		return Utils::get_storable_value( $value, $args ) ?? $args['default'] ?? null;
+
+		$value = Sanitizer::prepare( $value, $args );
+
+		if ( ! is_wp_error( $value ) ) {
+			return $value ?? $args['default'] ?? null;
+		}
+
+		$label   = Utils::get_label( $args ) ?: $key;
+		$message = sprintf(
+			/* translators: %s: The label of a setting field. */
+			__( 'The value of “%s” is not valid, so it was not saved.', 'peroks-meta-fields-columns' ),
+			$label
+		);
+
+		// Core prints the message of a settings error as HTML.
+		add_settings_error( $key, "invalid_{$key}", esc_html( $message ) );
+
+		// An option that was never saved stays empty. Without a default of its own, get_option() would return false.
+		return get_option( $key, $args['default'] ?? '' );
 	}
 }

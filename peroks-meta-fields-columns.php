@@ -3,7 +3,7 @@
  * Plugin Name:       Peroks Meta Fields and Columns
  * Description:       Display admin fields and table columns for post, term and user meta, both new and existing.
  * Plugin URI:        https://github.com/peroks/peroks-meta-fields-columns
- * Version:           2.0.0
+ * Version:           2.1.0
  * Requires at least: 6.9
  * Requires PHP:      8.2
  * Author:            Peroks
@@ -42,7 +42,7 @@ class Plugin {
 	const FILE = __FILE__;
 
 	/**
-	 * The plugin prefix, Use lowercase and underscores as word separator.
+	 * The plugin prefix. Use lowercase and underscores as word separator.
 	 *
 	 * @var string The plugin prefix (underscore).
 	 */
@@ -62,43 +62,43 @@ class Plugin {
 	protected function autoload(): void {
 		$classes = [
 			// Plugin setup.
-			__NAMESPACE__ . '\\Setup'          => static::path( 'inc/class-setup.php' ),
+			Setup::class          => static::path( 'inc/class-setup.php' ),
 
 			// Helpers and utilities.
-			__NAMESPACE__ . '\\Utils'          => static::path( 'inc/class-utils.php' ),
-			__NAMESPACE__ . '\\Convert'        => static::path( 'inc/class-convert.php' ),
-			__NAMESPACE__ . '\\Schema'         => static::path( 'inc/class-schema.php' ),
+			Utils::class          => static::path( 'inc/class-utils.php' ),
+			Convert::class        => static::path( 'inc/class-convert.php' ),
+			Schema::class         => static::path( 'inc/class-schema.php' ),
+			Sanitizer::class      => static::path( 'inc/class-sanitizer.php' ),
 
 			// Rendering built-in fields.
-			__NAMESPACE__ . '\\Render'         => static::path( 'inc/class-render.php' ),
+			Render::class         => static::path( 'inc/class-render.php' ),
 
 			// Abstract base classes for fields and sections.
-			__NAMESPACE__ . '\\Base_Fields'    => static::path( 'inc/class-base-fields.php' ),
-			__NAMESPACE__ . '\\Base_Sections'  => static::path( 'inc/class-base-sections.php' ),
+			Base_Fields::class    => static::path( 'inc/class-base-fields.php' ),
+			Base_Sections::class  => static::path( 'inc/class-base-sections.php' ),
 
 			// Helper class for creating simple setting pages.
-			__NAMESPACE__ . '\\Setting_Pages'  => static::path( 'inc/class-setting-pages.php' ),
+			Setting_Pages::class  => static::path( 'inc/class-setting-pages.php' ),
 
 			// Setting, user, post and term fields.
-			__NAMESPACE__ . '\\Setting_Fields' => static::path( 'inc/class-setting-fields.php' ),
-			__NAMESPACE__ . '\\User_Fields'    => static::path( 'inc/class-user-fields.php' ),
-			__NAMESPACE__ . '\\Post_Fields'    => static::path( 'inc/class-post-fields.php' ),
-			__NAMESPACE__ . '\\Term_Fields'    => static::path( 'inc/class-term-fields.php' ),
+			Setting_Fields::class => static::path( 'inc/class-setting-fields.php' ),
+			User_Fields::class    => static::path( 'inc/class-user-fields.php' ),
+			Post_Fields::class    => static::path( 'inc/class-post-fields.php' ),
+			Term_Fields::class    => static::path( 'inc/class-term-fields.php' ),
 
 			// The definitions, their schemas and the registration of meta.
-			__NAMESPACE__ . '\\Catalog'        => static::path( 'inc/admin/class-catalog.php' ),
-			__NAMESPACE__ . '\\Definitions'    => static::path( 'inc/admin/class-definitions.php' ),
-			__NAMESPACE__ . '\\Field_Types'    => static::path( 'inc/admin/class-field-types.php' ),
-			__NAMESPACE__ . '\\Sanitizers'     => static::path( 'inc/admin/class-sanitizers.php' ),
-			__NAMESPACE__ . '\\Validator'      => static::path( 'inc/admin/class-validator.php' ),
-			__NAMESPACE__ . '\\Registry'       => static::path( 'inc/admin/class-registry.php' ),
+			Catalog::class        => static::path( 'inc/admin/class-catalog.php' ),
+			Definitions::class    => static::path( 'inc/admin/class-definitions.php' ),
+			Field_Types::class    => static::path( 'inc/admin/class-field-types.php' ),
+			Validator::class      => static::path( 'inc/admin/class-validator.php' ),
+			Registry::class       => static::path( 'inc/admin/class-registry.php' ),
 
 			// The abilities used by the meta definition screen and the settings they read and write.
-			__NAMESPACE__ . '\\Abilities'      => static::path( 'inc/admin/class-abilities.php' ),
-			__NAMESPACE__ . '\\Settings'       => static::path( 'inc/admin/class-settings.php' ),
+			Abilities::class      => static::path( 'inc/admin/class-abilities.php' ),
+			Settings::class       => static::path( 'inc/admin/class-settings.php' ),
 
 			// The meta definition screen.
-			__NAMESPACE__ . '\\Admin'          => static::path( 'inc/admin/class-admin.php' ),
+			Admin::class          => static::path( 'inc/admin/class-admin.php' ),
 		];
 
 		spl_autoload_register( function ( $name ) use ( $classes ) {
@@ -114,6 +114,7 @@ class Plugin {
 	 */
 	protected function run(): void {
 		Setup::instance();
+		Sanitizer::instance();
 		Registry::instance();
 		Abilities::instance();
 

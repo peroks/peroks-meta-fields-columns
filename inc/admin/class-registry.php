@@ -40,7 +40,7 @@ class Registry {
 		// Without definitions there is nothing to add to a registration and no meta to register.
 		if ( Definitions::instance()->get_all() ) {
 			// Adds the field and column to the args of a meta key when it is registered, by code or by this plugin.
-			// Runs before the allow list of Peroks Meta Fields and Columns (priority 10) and of core, so the args are kept.
+			// Runs before the plugin's allow list (priority 10, it replaces core's, see Setup), so the args are kept.
 			add_filter( 'register_meta_args', [ $this, 'filter_meta_args' ], 5, 4 );
 
 			// Registers new meta after the post types and taxonomies (priority 10) and after meta registered by code,
@@ -154,6 +154,22 @@ class Registry {
 	}
 
 	/**
+	 * Gets the auth callback for an object type: the user core asks about must be allowed to edit the object.
+	 *
+	 * A definition only holds data, so the callback of its meta key is never supplied by it.
+	 *
+	 * @param string $object_type The object type: post, term or user.
+	 *
+	 * @return callable The auth callback.
+	 */
+	protected static function get_auth_callback( string $object_type ): callable {
+		$capability = "edit_{$object_type}";
+
+		return fn( bool $allowed, string $meta_key, int $object_id, int $user_id ): bool =>
+			$allowed && user_can( $user_id, $capability, $object_id );
+	}
+
+	/**
 	 * Registers the meta key of one definition for its subtypes, unless code already registered it.
 	 *
 	 * @param array $definition The definition.
@@ -163,18 +179,27 @@ class Registry {
 		$key         = $definition['key'];
 		$meta        = $definition['meta'];
 
-		// A definition stored before the setting existed has none: post meta is in the REST API by default.
-		$show_in_rest = $meta['show_in_rest'] ?? 'post' === $object_type;
-
 		$args = [
-			'type'              => $meta['type'],
-			'label'             => $definition['label'],
-			'description'       => $definition['description'],
-			'single'            => true,
-			'show_in_rest'      => $show_in_rest ? [ 'schema' => Field_Types::get_schema( $meta, $definition['field'] ) ] : false,
-			'sanitize_callback' => Sanitizers::get_sanitize_callback( $definition['field']['type'] ?? null, $meta['type'] ),
-			'auth_callback'     => Sanitizers::get_auth_callback( $object_type ),
+			'type'          => $meta['type'],
+			'label'         => $definition['label'],
+			'description'   => $definition['description'],
+			'single'        => true,
+			'show_in_rest'  => $meta['show_in_rest'],
+			'auth_callback' => static::get_auth_callback( $object_type ),
 		];
+
+		// A key with a field gets its sanitize callback and REST schema from Sanitizer.
+		// A column-only key gets them here.
+		if ( ! $definition['field'] ) {
+			$schema      = Field_Types::get_schema( $meta, null );
+			$schema_args = [
+				'type'         => $meta['type'],
+				'show_in_rest' => [ 'schema' => $schema ],
+			];
+
+			$args['show_in_rest']      = $meta['show_in_rest'] ? [ 'schema' => $schema ] : false;
+			$args['sanitize_callback'] = fn( mixed $value ): mixed => Sanitizer::sanitize( $value, $schema_args );
+		}
 
 		if ( ! is_null( $meta['default'] ) ) {
 			$args['default'] = $meta['default'];
