@@ -179,15 +179,12 @@ class Registry {
 		$key         = $definition['key'];
 		$meta        = $definition['meta'];
 
-		// A definition stored before the setting existed has none: post meta is in the REST API by default.
-		$show_in_rest = $meta['show_in_rest'] ?? 'post' === $object_type;
-
 		$args = [
 			'type'          => $meta['type'],
 			'label'         => $definition['label'],
 			'description'   => $definition['description'],
 			'single'        => true,
-			'show_in_rest'  => $show_in_rest,
+			'show_in_rest'  => $meta['show_in_rest'],
 			'auth_callback' => static::get_auth_callback( $object_type ),
 		];
 
@@ -200,7 +197,7 @@ class Registry {
 				'show_in_rest' => [ 'schema' => $schema ],
 			];
 
-			$args['show_in_rest']      = $show_in_rest ? [ 'schema' => $schema ] : false;
+			$args['show_in_rest']      = $meta['show_in_rest'] ? [ 'schema' => $schema ] : false;
 			$args['sanitize_callback'] = fn( mixed $value ): mixed => Sanitizer::sanitize( $value, $schema_args );
 		}
 

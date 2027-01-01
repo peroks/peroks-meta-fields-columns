@@ -32,6 +32,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The classic screens showed a date that doesn't exist, i.e. `2026-02-30`, as 2 March, and saved it that way.
 - `Convert::to_timestamp()` turned such a date into a timestamp of another day.
 - The classic screens ignored a time zone offset in a date or datetime.
+- A plugin that shows dates in another calendar with the `wp_date` filter also changed the datetime that was stored.
 - A multibox setting without a default showed an option stored as `0` as ticked before it was first saved, and saving
   stored it.
 

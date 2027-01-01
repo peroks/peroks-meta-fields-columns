@@ -516,4 +516,34 @@ class Utils {
 		$index   = static::get_column_position( $columns, $meta_args );
 		$columns = array_merge( array_slice( $columns, 0, $index ), $insert, array_slice( $columns, $index ) );
 	}
+
+	/**
+	 * Checks if a string, or every string in an array, is valid UTF-8.
+	 *
+	 * @param mixed $value The value.
+	 *
+	 * @return bool False if a string is invalid, true otherwise, also for other types.
+	 */
+	public static function is_valid_utf8( mixed $value ): bool {
+		if ( is_array( $value ) ) {
+			return array_all( $value, [ static::class, 'is_valid_utf8' ] );
+		}
+
+		// Like core, only a string on a UTF-8 site is checked.
+		return is_string( $value ) && is_utf8_charset() ? wp_is_valid_utf8( $value ) : true;
+	}
+
+	/**
+	 * Checks for a WP_Error at any depth. Core leaves one in the place of each part that it refuses.
+	 *
+	 * @param mixed $value The value.
+	 *
+	 * @return bool True if the value is or holds a WP_Error.
+	 */
+	public static function has_error( mixed $value ): bool {
+		if ( is_array( $value ) ) {
+			return array_any( $value, [ static::class, 'has_error' ] );
+		}
+		return is_wp_error( $value );
+	}
 }

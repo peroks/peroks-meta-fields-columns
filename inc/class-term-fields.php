@@ -558,10 +558,10 @@ class Term_Fields extends Base_Sections {
 	}
 
 	/**
-	 * Check capability and nonce, then validate, sanitize and store term meta values.
+	 * Checks capability and nonce, then converts, validates, sanitizes and stores term meta values.
 	 *
-	 * Every meta key with a field has a sanitize_callback: either registered in code, or added by this plugin
-	 * based on the meta type and field type, see Sanitizer::filter_meta_args().
+	 * A submitted value is sanitized twice before it reaches the database: by core's schema function in
+	 * Sanitizer::prepare(), then by the key's sanitize_callback, registered in code or added by this plugin.
 	 *
 	 * @param int    $term_id      The term ID.
 	 * @param string $nonce_action The nonce action of core's form.
@@ -576,7 +576,7 @@ class Term_Fields extends Base_Sections {
 		// Nonce: Check the core nonce before unsafe data is read or stored. A failed check terminates the request.
 		check_admin_referer( $nonce_action, $nonce_name );
 
-		// Iterate over the term meta fields and validate, sanitize and store each submitted value.
+		// Iterate over the term meta fields and convert, validate, sanitize and store each submitted value.
 		foreach ( $this->fields as $meta_key => $args ) {
 			// Meta capability: only store fields that the current user can edit.
 			if ( ! current_user_can( 'edit_term_meta', $term_id, $meta_key ) ) {
@@ -590,17 +590,23 @@ class Term_Fields extends Base_Sections {
 				default              => null,
 			};
 
-			// This value is validated below and sanitized by the key's sanitize_callback when it's stored.
+			// This value is validated and sanitized below, and by the key's sanitize_callback when it's stored.
 			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 			$value = isset( $_POST[ $meta_key ] ) ? wp_unslash( $_POST[ $meta_key ] ) : $fallback;
 
-			// Skip a field with no value to store, or whose value has invalid UTF-8 or fails schema validation.
-			if ( is_null( $value ) || ! Sanitizer::is_valid_value( $value, $args ) ) {
+			// Skip a field that wasn't submitted.
+			if ( is_null( $value ) ) {
 				continue;
 			}
 
-			// Converts the submitted strings to the field's type. An empty value the type can't hold becomes null.
-			$value = Sanitizer::get_storable_value( $value, $args );
+			// Convert, validate and sanitize the value, like the block editor and the REST API do.
+			$value = Sanitizer::prepare( $value, $args );
+
+			// Skip an invalid value, so the current value stays.
+			if ( is_wp_error( $value ) ) {
+				continue;
+			}
+
 			$value = apply_filters( 'peroks_meta_fields_columns/term/store_meta_value', $value, $term_id, $meta_key, $args );
 
 			if ( is_null( $value ) ) {

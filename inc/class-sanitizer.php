@@ -8,14 +8,16 @@
 declare( strict_types = 1 );
 namespace Peroks\Meta_Fields_Columns;
 
+use WP_Error;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
  * Sanitizes the values of meta keys and settings with a field, by the schema of the field type.
  *
- * A key with a field and no sanitize callback of its own gets one when it is registered, which every write runs: the
- * forms, the REST API and code. An array or object in the REST API without a schema of its own also gets the field
- * type's. The forms validate and convert their values here before they store them.
+ * A key with a field and no sanitize callback of its own gets one when it is registered. It runs on every write, from
+ * the forms, the REST API and code. An array or object in the REST API without a schema of its own also gets the field
+ * type's. The forms convert, validate and sanitize a submitted value here before they store it.
  */
 class Sanitizer {
 	use Singleton;
@@ -83,139 +85,6 @@ class Sanitizer {
 	}
 
 	/**
-	 * Sanitizes a value of a meta key or setting with a field.
-	 *
-	 * The value is converted like a form save, i.e. '0' to 0 for a number, then each string is sanitized by the format
-	 * of the schema, also in the parts of an array or object the schema doesn't describe.
-	 *
-	 * @param mixed $value The value.
-	 * @param array $args The meta or setting args.
-	 *
-	 * @return mixed The sanitized value.
-	 */
-	public static function sanitize( mixed $value, array $args ): mixed {
-		// An empty value stays as written. Writing a value can't delete it.
-		$value = static::get_storable_value( $value, $args ) ?? $value;
-		return static::sanitize_value( $value, Schema::for_field( $args ) );
-	}
-
-	/**
-	 * Checks if a submitted value passes the field's schema, the way core checks a value sent over REST.
-	 *
-	 * The value is checked in the schema's shape, i.e. a list's lines as an array. An empty value deletes, so it
-	 * passes. Invalid UTF-8 doesn't pass, as the database would refuse it.
-	 *
-	 * @param mixed $value The submitted value.
-	 * @param array $args The meta or setting args.
-	 *
-	 * @return bool True if the value can be stored.
-	 */
-	public static function is_valid_value( mixed $value, array $args ): bool {
-		// Check the value for invalid UTF-8.
-		if ( ! static::is_valid_utf8( $value ) ) {
-			return false;
-		}
-
-		$schema = Schema::for_field( $args );
-
-		if ( static::is_preserved_value( $value, $schema ) ) {
-			// The parts of an array or object may be undescribed, but a single value can't hold an array.
-			return in_array( $schema['type'], [ 'array', 'object' ], true );
-		}
-
-		$value = Convert::to_schema( $value, $schema, Utils::get_field_separator( $args ) );
-		return is_null( $value ) || true === rest_validate_value_from_schema( $value, $schema );
-	}
-
-	/**
-	 * Checks for a WP_Error at any depth. Core leaves one in the place of each part that it refuses.
-	 *
-	 * @param mixed $value The value.
-	 *
-	 * @return bool True if the value is or holds a WP_Error.
-	 */
-	protected static function has_error( mixed $value ): bool {
-		if ( is_array( $value ) ) {
-			return (bool) array_filter( $value, [ static::class, 'has_error' ] );
-		}
-		return is_wp_error( $value );
-	}
-
-	/**
-	 * Gets the value to store for a value.
-	 *
-	 * Used before writing, like a REST save of post meta: the value is converted to the schema's shape, i.e. a list's
-	 * lines to an array, then to its type with core's rest_sanitize_value_from_schema(), which also sanitizes core's
-	 * own formats, i.e. an email. It isn't validated here: the forms validate first, and the sanitize_callback runs
-	 * last, when the value is stored. Before reading, i.e. for a control, Render converts the stored value instead.
-	 *
-	 * @param mixed $value The value.
-	 * @param array $args The meta or setting args.
-	 *
-	 * @return mixed The value to store, or null for an empty value (deleted, so the default applies).
-	 */
-	public static function get_storable_value( mixed $value, array $args ): mixed {
-		$schema = Schema::for_field( $args );
-
-		// Converting would lose parts of a value that the schema doesn't describe.
-		if ( static::is_preserved_value( $value, $schema ) ) {
-			return $value;
-		}
-
-		// Converts a value to fit the schema. An empty value can become null.
-		$value = Convert::to_schema( $value, $schema, Utils::get_field_separator( $args ) );
-
-		if ( isset( $value ) ) {
-			// Only a registered schema with anyOf, oneOf or uniqueItems can fail here, also in a part of the value.
-			// The converted value is then used.
-			$sanitized = rest_sanitize_value_from_schema( $value, $schema );
-			return static::has_error( $sanitized ) ? $value : $sanitized;
-		}
-		return $value;
-	}
-
-	/**
-	 * Checks if a string, or every string in an array, is valid UTF-8. Like core, only on a UTF-8 site.
-	 *
-	 * @param mixed $value The value.
-	 *
-	 * @return bool False if a string is invalid, true otherwise, also for other types.
-	 */
-	protected static function is_valid_utf8( mixed $value ): bool {
-		// Only strings are checked. wp_check_invalid_utf8() would turn i.e. false into an empty string.
-		$check = fn( mixed $item ): mixed => is_string( $item ) ? wp_check_invalid_utf8( $item ) : $item;
-		return map_deep( $value, $check ) === $value;
-	}
-
-	/**
-	 * Checks if a value is preserved as it is when converted, since the schema doesn't describe its parts.
-	 *
-	 * I.e. an object whose properties aren't described, which core would empty, or an array with named keys for a
-	 * string, which would lose its keys. A list is still joined to a string. The properties of a map are described.
-	 *
-	 * @param mixed $value The value.
-	 * @param array $schema The REST schema of the value.
-	 *
-	 * @return bool True if the value is preserved as it is.
-	 */
-	protected static function is_preserved_value( mixed $value, array $schema ): bool {
-		$is_composite   = is_array( $value ) || is_object( $value );
-		$has_properties = ! empty( $schema['properties'] )
-			|| ! empty( $schema['patternProperties'] )
-			|| ! empty( $schema['additionalProperties'] );
-
-		return match ( $schema['type'] ) {
-			'object'  => ! $has_properties && '' !== $value,
-			'array'   => empty( $schema['items'] ) && $is_composite,
-			'string'  => $is_composite && ! ( is_array( $value ) && array_is_list( $value ) ),
-			'integer',
-			'number',
-			'boolean' => $is_composite,
-			default   => false,
-		};
-	}
-
-	/**
 	 * Adds the sanitize callback and the REST schema to the args of a key with a field.
 	 *
 	 * A sanitize callback in the args or already on the filter stays the only one. The one on the filter is the
@@ -238,9 +107,9 @@ class Sanitizer {
 	/**
 	 * Adds the field type's schema to the registration of an array or object in the REST API.
 	 *
-	 * Core needs the items of an array, and the properties of an object, which other types have none of. Their rules
-	 * would only make the block editor fail to save: a key that was never stored reads as null when an empty string
-	 * breaks its schema, i.e. a date, and core refuses to save that null.
+	 * Core needs the items of an array and the properties of an object. The schema of any other type would only make the
+	 * block editor fail to save: a key that was never stored reads as null when an empty string breaks its schema, i.e. a
+	 * date, and core refuses to save that null.
 	 *
 	 * @link https://core.trac.wordpress.org/ticket/66377
 	 *
@@ -255,24 +124,96 @@ class Sanitizer {
 			return $args;
 		}
 
-		// Only a schema that describes the parts of a value is added. An object's parts can also be a map.
+		// Core refuses array meta without a schema, so an array always gets one. An object gets none when the schema refuses
+		// its default, as core would then refuse the meta key.
 		$schema    = Schema::for_field( $args );
-		$has_parts = isset( $schema['items'] )
-			|| isset( $schema['properties'] )
-			|| isset( $schema['patternProperties'] )
-			|| ! empty( $schema['additionalProperties'] );
+		$is_valid  = rest_validate_value_from_schema( $args['default'] ?? null, $schema );
+		$is_needed = match ( $schema['type'] ) {
+			'array'  => true,
+			'object' => true === $is_valid || ! array_key_exists( 'default', $args ),
+			default  => false,
+		};
 
-		// Core refuses to register a key with a default that its schema doesn't accept. An object registers without the
-		// schema instead. An array doesn't register without its items, so it keeps them, and core names the default.
-		$is_refused = 'object' === $schema['type']
-			&& array_key_exists( 'default', $args )
-			&& true !== rest_validate_value_from_schema( $args['default'], $schema );
-
-		if ( $has_parts && ! $is_refused ) {
+		if ( $is_needed ) {
 			$rest_args            = is_array( $args['show_in_rest'] ) ? $args['show_in_rest'] : [];
 			$args['show_in_rest'] = [ 'schema' => $schema ] + $rest_args;
 		}
 		return $args;
+	}
+
+	/**
+	 * Converts, validates and sanitizes a submitted form value before it's stored.
+	 *
+	 * The block editor and the REST API do the same: the editor converts the value, then core validates and sanitizes it
+	 * by its schema. The sanitize_callback runs after this, when the value is stored.
+	 *
+	 * @param mixed $value The submitted value, unslashed.
+	 * @param array $args The meta or setting args.
+	 *
+	 * @return mixed The value to store, null if it's empty (the default applies), or a WP_Error if it's invalid.
+	 */
+	public static function prepare( mixed $value, array $args ): mixed {
+		// The database would refuse invalid UTF-8.
+		if ( ! Utils::is_valid_utf8( $value ) ) {
+			return new WP_Error( 'invalid_utf8' );
+		}
+
+		// Converts the submitted form value to the type and format that the field requires.
+		$schema    = Schema::for_field( $args );
+		$converted = Convert::to_schema( $value, $schema, Utils::get_field_separator( $args ) );
+
+		// An empty value that doesn't match the schema is converted to null.
+		if ( is_null( $converted ) ) {
+			return null;
+		}
+
+		// Validates and sanitizes like the REST API. The sanitize_callback sanitizes the plugin's own formats later.
+		$is_valid = rest_validate_value_from_schema( $converted, $schema );
+		return is_wp_error( $is_valid ) ? $is_valid : static::sanitize_from_schema( $converted, $schema );
+	}
+
+	/**
+	 * Converts and sanitizes the value of a meta key or setting.
+	 *
+	 * This is the sanitize_callback, so it runs on every write. It never refuses a value, as WordPress stores what it
+	 * returns. The forms and the REST API validate before the write.
+	 *
+	 * @param mixed $value The value.
+	 * @param array $args The meta or setting args.
+	 *
+	 * @return mixed The sanitized value.
+	 */
+	public static function sanitize( mixed $value, array $args ): mixed {
+		$schema    = Schema::for_field( $args );
+		$converted = Convert::to_schema( $value, $schema, Utils::get_field_separator( $args ) );
+
+		// An empty value that doesn't match the schema is converted to null. The original value is kept instead.
+		if ( is_null( $converted ) ) {
+			return $value;
+		}
+
+		// Core ignores the plugin's own formats, so they are sanitized after it.
+		$sanitized = static::sanitize_from_schema( $converted, $schema );
+		return static::sanitize_value( $sanitized, $schema );
+	}
+
+	/**
+	 * Sanitizes a converted value with core's schema function: sets its type and sanitizes core's own formats.
+	 *
+	 * @param mixed $value The converted value.
+	 * @param array $schema The schema of the value.
+	 *
+	 * @return mixed The sanitized value, or the converted value when core refuses or would lose a part of it.
+	 */
+	protected static function sanitize_from_schema( mixed $value, array $schema ): mixed {
+		// Mostly for a value written by code: the forms and the REST API validate first.
+		if ( ! static::fits_schema( $value, $schema ) ) {
+			return $value;
+		}
+
+		// Core can refuse even a valid value, i.e. [ '1', '01' ] has unique items until they are integers.
+		$sanitized = rest_sanitize_value_from_schema( $value, $schema );
+		return is_null( $sanitized ) || Utils::has_error( $sanitized ) ? $value : $sanitized;
 	}
 
 	/**
@@ -284,6 +225,8 @@ class Sanitizer {
 	 * @return mixed The sanitized value.
 	 */
 	protected static function sanitize_value( mixed $value, array $schema ): mixed {
+		$schema = Schema::get_matching( $value, $schema );
+
 		return match ( true ) {
 			is_string( $value ) => static::sanitize_string( $value, $schema['format'] ?? '' ),
 			is_array( $value )  => static::sanitize_array( $value, $schema ),
@@ -301,7 +244,7 @@ class Sanitizer {
 	 * @return string The sanitized string.
 	 */
 	protected static function sanitize_string( string $value, string $format ): string {
-		// Converting doesn't sanitize a value that core rejects, i.e. with duplicate items, so core runs again here.
+		// Needed when sanitize_from_schema() kept the converted value, i.e. a list with duplicate items.
 		if ( in_array( $format, static::CORE_FORMATS, true ) ) {
 			return rest_sanitize_value_from_schema( $value, [
 				'type'   => 'string',
@@ -324,27 +267,9 @@ class Sanitizer {
 			'richtext'   => wp_kses_post( $value ),
 			'text'       => sanitize_text_field( $value ),
 			'time'       => sanitize_text_field( $value ),
-			'url'        => esc_url_raw( $value ),
+			'url'        => sanitize_url( $value ),
 			default      => sanitize_textarea_field( $value ),
 		};
-	}
-
-	/**
-	 * Gets the schema of a property like core: by its name, else by a pattern, else the schema of a map.
-	 *
-	 * @param string $name The property name.
-	 * @param array  $schema The schema of the array or object.
-	 *
-	 * @return array The schema, empty for a property the schema doesn't describe.
-	 */
-	protected static function get_property_schema( string $name, array $schema ): array {
-		// A map has one schema for its values. It's false for an object without extra properties.
-		$map_schema = $schema['additionalProperties'] ?? [];
-		$map_schema = is_array( $map_schema ) ? $map_schema : [];
-
-		return $schema['properties'][ $name ]
-			?? rest_find_matching_pattern_property_schema( $name, $schema )
-			?? $map_schema;
 	}
 
 	/**
@@ -357,7 +282,7 @@ class Sanitizer {
 	 */
 	protected static function sanitize_array( array $values, array $schema ): array {
 		foreach ( $values as $name => $item ) {
-			$item_schema     = $schema['items'] ?? static::get_property_schema( (string) $name, $schema );
+			$item_schema     = $schema['items'] ?? Schema::get_property( (string) $name, $schema );
 			$values[ $name ] = static::sanitize_value( $item, $item_schema );
 		}
 
@@ -381,9 +306,50 @@ class Sanitizer {
 		$object = clone $value;
 
 		foreach ( get_object_vars( $object ) as $name => $property ) {
-			$property_schema = static::get_property_schema( (string) $name, $schema );
+			$property_schema = Schema::get_property( (string) $name, $schema );
 			$object->$name   = static::sanitize_value( $property, $property_schema );
 		}
 		return $object;
+	}
+
+	/**
+	 * Checks if core can sanitize a value by its schema without losing a part, at any depth.
+	 *
+	 * Core expects a validated value. It would turn an array into "Array" for a string and 1 for a number, fail on an
+	 * object for a string, and empty an object without described properties.
+	 *
+	 * @param mixed $value The converted value.
+	 * @param array $schema The schema of the value, empty for a part the schema doesn't describe.
+	 *
+	 * @return bool True if every array and object is where the schema has one, and its parts are described.
+	 */
+	protected static function fits_schema( mixed $value, array $schema ): bool {
+		$is_composite   = is_array( $value ) || is_object( $value );
+		$has_properties = ! empty( $schema['properties'] )
+			|| ! empty( $schema['patternProperties'] )
+			|| ! empty( $schema['additionalProperties'] );
+
+		$fits = match ( $schema['type'] ?? '' ) {
+			'string',
+			'integer',
+			'number',
+			'boolean' => ! $is_composite,
+			'array'   => ! $is_composite || ( is_array( $value ) && ! empty( $schema['items'] ) ),
+			'object'  => is_null( $value ) || ( $has_properties && rest_is_object( $value ) ),
+			default   => true,
+		};
+
+		if ( ! $fits || ! $is_composite ) {
+			return $fits;
+		}
+
+		foreach ( (array) $value as $name => $item ) {
+			$item_schema = $schema['items'] ?? Schema::get_property( (string) $name, $schema );
+
+			if ( ! static::fits_schema( $item, $item_schema ) ) {
+				return false;
+			}
+		}
+		return true;
 	}
 }

@@ -156,8 +156,8 @@ Setting_Pages::register_page( 'my-settings-page', [
 
 #### Top-level setting page
 
-Set `menu_type` to `top-menu` to add a top-level menu item, instead of the default `sub-menu` under an existing menu, by
-default "Settings". `parent_slug` then has no use, and `icon_url` sets the icon.
+Set `menu_type` to `top-menu`, or give an `icon_url`, to add a top-level menu item instead of a `sub-menu` under an
+existing menu, by default "Settings". `parent_slug` then has no use, and `icon_url` sets the icon.
 
 ```php
 'menu_type' => 'top-menu',
@@ -166,7 +166,8 @@ default "Settings". `parent_slug` then has no use, and `icon_url` sets the icon.
 
 #### register_page arguments
 
-- **menu_type** - (string) Either `sub-menu` (default) or `top-menu`.
+- **menu_type** - (string) Either `sub-menu` or `top-menu`. Default is `top-menu` when `icon_url` is given or
+  `parent_slug` is the page's own slug, otherwise `sub-menu`.
 - **menu_title** - (string) The text to be displayed in the menu.
 - **page_title** - (string) The text to be displayed as the setting page title.
 - **page_description** - (string) An optional description displayed below the page title.
@@ -178,10 +179,10 @@ default "Settings". `parent_slug` then has no use, and `icon_url` sets the icon.
 - **show_page_callback** - (callable) Supports a custom callback function to render the settings page.
 - **position** - (int|null) The position in the menu order this item should appear. Default is `null`.
 - **plugin_basename** - (string|null) Provide a plugin basename to display a "Settings" link on the plugins page.
-  Default is `null`.
+  Default is an empty string.
 - **parent_slug** - (string|null) The parent menu slug. Only used for submenu pages. Default is `options-general.php`.
-- **icon_url** - (string|null) The icon (URL or dashicon name) to be displayed for **top-level** menus. Default is
-  `null`.
+- **icon_url** - (string|null) The icon (URL or dashicon name) to be displayed for **top-level** menus. Default is an
+  empty string.
 
 ## Security and sanitizing
 
@@ -250,9 +251,20 @@ when the registration has none:
 
 1. **Conversion:** the value gets the shape and type of the field's schema, i.e. a list's lines become an array, `'10'`
    becomes `10` and a date gets the stored format. An empty string stays as it is.
-2. **Sanitizing:** each string is sanitized by the `format` of its schema, also inside arrays and objects.
+2. **Sanitizing:** each string is sanitized by the `format` of its schema, also inside arrays, objects and the `anyOf`
+   or `oneOf` schema it matches.
 
-The screens also **validate** a value before it is stored, against the same schema. An invalid value isn't stored:
+The callback never refuses a value, as WordPress stores what it returns. An array or object the schema has no place for
+is kept, with its strings sanitized. A value is **validated** before the write, where it can be refused:
+
+| Saved from                     | Before the write                                                   | `sanitize_callback` |
+| :----------------------------- | :----------------------------------------------------------------- | :------------------ |
+| Term, user and setting screens | the plugin converts, validates and sanitizes with core's functions | converts, sanitizes |
+| Block editor                   | the editor converts, then the REST API validates and sanitizes     | converts, sanitizes |
+| REST API                       | core validates and sanitizes                                       | converts, sanitizes |
+| Code, WP-CLI, imports          |                                                                    | converts, sanitizes |
+
+The screens validate against the schema of the field. What happens to an invalid value:
 
 | Saved from             | An invalid value                                                                                   |
 | :--------------------- | :------------------------------------------------------------------------------------------------- |
@@ -271,7 +283,7 @@ is. To refuse such values there too, register your own `show_in_rest.schema`.
 | richtext                        | `string`                       |                             | `wp_kses_post()`, unless the user has `unfiltered_html` |
 | password                        | `string`                       |                             | trimmed, and checked for valid UTF-8                    |
 | email                           | `string`                       | an email address            | `sanitize_email()`                                      |
-| url                             | `string`                       |                             | `esc_url_raw()`                                         |
+| url                             | `string`                       |                             | `sanitize_url()`                                        |
 | color                           | `string`                       | a hex color, or empty       | `Convert::to_color()`, keeps an alpha channel           |
 | color-palette, gradient-palette | `string`                       |                             | `sanitize_html_class()`                                 |
 | date                            | `string`                       | `Y-m-d`                     | `sanitize_text_field()`                                 |
@@ -329,8 +341,8 @@ such values before you register the schema. A schema that refuses an empty strin
 fails the save on posts where the key was never saved ([Trac #66377](https://core.trac.wordpress.org/ticket/66377)):
 give such a key a `default`.
 
-On setting screens, the validation and conversion run in `sanitize_option_{$option}` at priority 5, before the
-`sanitize_callback`. They run on every admin screen, so there a setting written by your code is validated too.
+When a settings form is saved, the submitted value is prepared in `sanitize_option_{$option}` at priority 5, before the
+`sanitize_callback`. A setting written by your code isn't validated, like meta.
 
 ### Dates and times
 
@@ -873,9 +885,9 @@ function ( string $key, array $args ): void {
 The optional schema callback returns a fragment of core's REST schema for your field type's value, given the registered
 meta or setting args. Every save converts and sanitizes the value with it, and the screens validate it, see
 [Sanitizing](#sanitizing). Return only what the field type adds, i.e. `items` or a `format`: the registered `type` is
-added and always wins. Return `[]` for a type your field doesn't fit. A registered `show_in_rest.schema` replaces it. A
-string without a `format` is stripped of tags: a field that submits markup needs the `richtext` format or its own
-`sanitize_callback`.
+added and always wins. Return `[]` for a type your field doesn't fit. A registered `show_in_rest.schema` replaces it,
+but a string schema without a `format` keeps yours. A string without a `format` is stripped of tags: a field that
+submits markup needs the `richtext` format or its own `sanitize_callback`.
 
 Add your field type on every request, not only in the admin: the REST API, cron and WP-CLI save values too.
 
@@ -1079,11 +1091,11 @@ add_filter( 'register_meta_args', function ( array $args, array $defaults, strin
 
 #### Other filters
 
-| Hook                                               | Description                                                                                                          |
-| :------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------- |
-| `peroks_meta_fields_columns/term/store_meta_value` | Filter a valid, not yet sanitized term meta value before it is saved. Receives `$value, $term_id, $meta_key, $args`. |
-| `peroks_meta_fields_columns/user/store_meta_value` | Filter a valid, not yet sanitized user meta value before it is saved. Receives `$value, $user_id, $meta_key, $args`. |
-| `peroks_meta_fields_columns/separator`             | Filter the separator used to split or join string/array values. Receives `$separator, $field_type, $args`.           |
+| Hook                                               | Description                                                                                                                                                                                                                                                       |
+| :------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `peroks_meta_fields_columns/term/store_meta_value` | Filter a term meta value from the term screens before it is saved, or return null to delete it. It only runs for a submitted, valid value, already converted to its type. The `sanitize_callback` runs after this. Receives `$value, $term_id, $meta_key, $args`. |
+| `peroks_meta_fields_columns/user/store_meta_value` | Filter a user meta value from the user screens before it is saved, or return null to delete it. It only runs for a submitted, valid value, already converted to its type. The `sanitize_callback` runs after this. Receives `$value, $user_id, $meta_key, $args`. |
+| `peroks_meta_fields_columns/separator`             | Filter the separator used to split or join string/array values. Receives `$separator, $field_type, $args`.                                                                                                                                                        |
 
 ### JavaScript filters
 
@@ -1295,6 +1307,6 @@ dev/                            Demo and test fields, not released
 build/                          wp-scripts output, never edit directly
 ```
 
-Each field type is a script and style of its own, enqueued by the type's `enqueue_control` callback only on screens with
-a field of that type. Classic control scripts that listen to bindings depend on `peroks-meta-fields-columns-classic`,
-which exposes `window.peroksMetaFieldsColumns.bindings`.
+A field type's script and style are enqueued by its `enqueue_control` callback, only on screens with a field of that
+type. Some types need none. Classic control scripts that listen to bindings depend on
+`peroks-meta-fields-columns-classic`, which exposes `window.peroksMetaFieldsColumns.bindings`.

@@ -157,14 +157,21 @@ class Setting_Fields extends Base_Fields {
 			'class'     => Utils::get_field_class( Utils::get_field_type( $args ) ),
 		] );
 
-		// Before the sanitize_callback, which is added with the default priority.
-		add_filter( "sanitize_option_{$key}", function ( mixed $value ) use ( $key, $args ): mixed {
-			return static::prepare_value( $value, $key, $args );
-		}, 5 );
+		// Only the settings form's save is validated, on the options.php screen.
+		if ( 'options' === $this->screen->id ) {
+			// Only once, on what was submitted: core runs the filter again on the result when the option is new.
+			$prepare = function ( mixed $value ) use ( &$prepare, $key, $args ): mixed {
+				remove_filter( "sanitize_option_{$key}", $prepare, 5 );
+				return static::prepare_value( $value, $key, $args );
+			};
+
+			// Before the sanitize_callback, which is added with the default priority.
+			add_filter( "sanitize_option_{$key}", $prepare, 5 );
+		}
 	}
 
 	/**
-	 * Validates and converts a setting value before it's stored, like a REST save of post meta.
+	 * Converts, validates and sanitizes a submitted setting value before it's stored, like the block editor and REST do.
 	 *
 	 * An empty value (null) becomes the registered default. An invalid value keeps the current one and adds a settings
 	 * error, like core's sanitize_option() does.
@@ -184,8 +191,10 @@ class Setting_Fields extends Base_Fields {
 			default     => $value,
 		};
 
-		if ( Sanitizer::is_valid_value( $value, $args ) ) {
-			return Sanitizer::get_storable_value( $value, $args ) ?? $args['default'] ?? null;
+		$value = Sanitizer::prepare( $value, $args );
+
+		if ( ! is_wp_error( $value ) ) {
+			return $value ?? $args['default'] ?? null;
 		}
 
 		$label   = Utils::get_label( $args ) ?: $key;

@@ -60,7 +60,7 @@ export type FieldArgs = {
 	// Resolved server-side, with the peroks_meta_fields_columns/separator filter — see Utils::get_field_separator().
 	separator: string;
 	priority?: number;
-	// Any other args of the field type, i.e. `api_key` or `post_type`, also those of custom field types.
+	// Any other args the field is registered with, also those of custom field types.
 	[key: string]: unknown;
 };
 

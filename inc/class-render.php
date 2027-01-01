@@ -96,8 +96,8 @@ class Render {
 	 * A field control's optional 'enqueue_control' callback enqueues the scripts and
 	 * styles the control needs. It is called when the control is rendered, so the
 	 * assets only load on admin pages with that field type, like the assets of a block.
-	 * Built-in and custom controls work the same way: each loads its own script and
-	 * style, built from `src/classic/{type}-field-control/`, and WordPress assets such
+	 * Built-in and custom controls work the same way: each loads what it needs, i.e.
+	 * scripts and styles built from `src/classic/`, and WordPress assets such
 	 * as the media library. A control whose script listens to the bindings lists the
 	 * `peroks-meta-fields-columns-classic` script as a dependency, which is registered before
 	 * the callback runs, see register_assets().
@@ -106,7 +106,7 @@ class Render {
 	 * REST schema for the field's value, given the meta or setting args, i.e. the items
 	 * of an array or the format of a string. The screens validate a value by it, and the plugin's
 	 * sanitize callback converts and sanitizes by it. A registered show_in_rest schema
-	 * wins over it, and the registered type always wins.
+	 * wins over it, but gets its format when it has none. The registered type always wins.
 	 *
 	 * @return array The supported field control keyed by field type.
 	 */
@@ -516,7 +516,7 @@ class Render {
 	/**
 	 * Enqueues the assets of a color or gradient palette control.
 	 *
-	 * The styles are core's own, those of the block editor's palettes: only the stylesheet, no script.
+	 * The palette looks like the block editor's: it uses core's stylesheet, without core's script.
 	 *
 	 * @param string $key The meta or settings key.
 	 * @param array  $args The meta or settings args.

@@ -1,4 +1,4 @@
-# Copyright (C) 2026 Peroks
+# Copyright (C) 2027 Peroks
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T11:02:24+00:00\n"
+"POT-Creation-Date: 2027-01-01T02:22:02+00:00\n"
 "Project-Id-Version: Peroks Meta Fields and Columns 2.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/peroks-meta-fields-columns\n"
 "X-Domain: peroks-meta-fields-columns\n"
@@ -166,19 +166,19 @@ msgstr ""
 msgid "Settings"
 msgstr ""
 
-#: inc/admin/class-definitions.php:277
+#: inc/admin/class-definitions.php:269
 msgid "This is not an export from Peroks Meta Fields and Columns."
 msgstr ""
 
-#: inc/admin/class-definitions.php:282
+#: inc/admin/class-definitions.php:274
 msgid "This export is from a newer version of Peroks Meta Fields and Columns. Update the plugin to import it."
 msgstr ""
 
-#: inc/admin/class-definitions.php:333
+#: inc/admin/class-definitions.php:325
 msgid "The object type and the meta key cannot be changed after the definition is created."
 msgstr ""
 
-#: inc/admin/class-definitions.php:391
+#: inc/admin/class-definitions.php:383
 msgid "The definition does not exist."
 msgstr ""
 
@@ -519,7 +519,7 @@ msgid "Select media to set a focal point."
 msgstr ""
 
 #. translators: %s: The label of a setting field.
-#: inc/class-setting-fields.php:194
+#: inc/class-setting-fields.php:203
 #, php-format
 msgid "The value of “%s” is not valid, so it was not saved."
 msgstr ""

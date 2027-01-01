@@ -124,6 +124,7 @@ The value of every field is sanitized by its field type, and the term, user and 
 * Every field without a `sanitize_callback` of its own is sanitized by its field type, whether it is saved from a screen, the block editor, the REST API or code.
 * The term, user and setting screens don't save an invalid value.
 * An empty dropdown or radio choice on the term and user screens is now saved as empty, as core does, so a registered default no longer returns.
+* The REST API no longer checks the value of a key made on the meta definition screen against its options, or the format of its date or time.
 * Fixed: a date, time, radio or dropdown field made on the meta definition screen without a default could make the block editor show "Updating failed".
 * Fixed: saving a term, user or setting screen could change a password holding an HTML entity, i.e. `&amp;`.
 * Spaces at either end of a password are removed when it is saved.

@@ -77,9 +77,9 @@ export class Convert {
 	 * Converts a value to the shape of a REST schema, like the PHP Convert::to_schema().
 	 *
 	 * Only the shape changes: an empty value the schema doesn't accept becomes null (deleted, so the default
-	 * applies), a list string becomes an array and an array a string, a "lat,lng" string an object, and a date or
-	 * datetime the stored format of a date or date-time schema, see toStoredDatetime(). Invalid content is kept, so the
-	 * REST API rejects it.
+	 * applies), a list string becomes an array and a list a string, a "lat,lng" string an object, and a date or
+	 * datetime the stored format of a date or date-time schema, see toStoredDatetime(). Invalid content is kept, and so
+	 * is an array or object that would lose its keys or nested parts as a string, so the REST API rejects it.
 	 *
 	 * @param value     The value a control produced.
 	 * @param schema    The REST schema of the value.
@@ -88,12 +88,10 @@ export class Convert {
 	 * @return The converted value, or null for an empty value.
 	 */
 	static toSchema(value: unknown, schema: SchemaProps, separator: string = ','): MetaValueType {
-		// A union type like ['string', 'null'] converts as its first type that isn't null.
-		const types = [schema.type ?? 'string'].flat().filter((name) => name !== 'null');
-		const type = types[0] ?? 'string';
+		const type = Convert.getSchemaType(value, schema);
 
-		// A string schema gets an array, object or boolean joined first, which can leave it empty.
-		if (type === 'string' && (typeof value === 'boolean' || Array.isArray(value) || Convert.isRecord(value))) {
+		// A string schema gets a list or boolean joined first, which can leave it empty.
+		if (type === 'string' && (typeof value === 'boolean' || Convert.isFlatList(value))) {
 			value = Convert.toString(value, separator);
 		}
 
@@ -117,6 +115,50 @@ export class Convert {
 			default:
 				return value as MetaValueType;
 		}
+	}
+
+	/**
+	 * Gets the type to convert a value to. Of several types, like ['string', 'array'], it's the first that fits the value,
+	 * like core's rest_get_best_type_for_value() in PHP. Otherwise the first is used.
+	 *
+	 * @param value  The value.
+	 * @param schema The REST schema of the value.
+	 *
+	 * @return The type, never null.
+	 */
+	protected static getSchemaType(value: unknown, schema: SchemaProps): string {
+		const types: string[] = [schema.type ?? 'string'].flat().filter((name) => name !== 'null');
+
+		// An empty string also passes for an array and an object, but core reads it as a string.
+		if (value === '' && types.includes('string')) {
+			return 'string';
+		}
+
+		// Core's checks. It reads any scalar as an array, i.e. a comma separated string, and a list also as an object.
+		const isScalar = ['string', 'number', 'boolean'].includes(typeof value);
+		const isNumeric =
+			typeof value !== 'boolean' && isScalar && String(value).trim() !== '' && !Number.isNaN(Number(value));
+		const fits: Record<string, boolean> = {
+			array: isScalar || Array.isArray(value),
+			object: value === '' || Array.isArray(value) || Convert.isRecord(value),
+			integer: isNumeric && Number.isInteger(Number(value)),
+			number: isNumeric,
+			boolean: isScalar && ['true', 'false', '0', '1'].includes(String(value).toLowerCase()),
+			string: typeof value === 'string',
+		};
+
+		return types.find((name) => fits[name]) ?? types[0] ?? 'string';
+	}
+
+	/**
+	 * Checks if a value is a list without nested arrays or objects, which can be joined to a string without losing parts.
+	 *
+	 * @param value The value to check.
+	 *
+	 * @return True for a flat list.
+	 */
+	protected static isFlatList(value: unknown): value is unknown[] {
+		return Array.isArray(value) && !value.some((item) => Array.isArray(item) || Convert.isRecord(item));
 	}
 
 	/**
@@ -163,13 +205,19 @@ export class Convert {
 	 * @param schema The object schema.
 	 *
 	 * @return A "lat,lng" string or a list paired with the schema's properties in their order, each property
-	 *         converted to its schema.
+	 *         converted to its schema. Without properties in the schema, the value as it is.
 	 */
 	protected static toSchemaObject(value: unknown, schema: SchemaProps): MetaValueType {
 		const properties = schema.properties ?? {};
+		const names = Object.keys(properties);
+
+		if (!names.length) {
+			return value as MetaValueType;
+		}
+
 		// Empty parts are kept, like in PHP, so a "lat,,alt" doesn't move the altitude to the longitude.
 		const parts = typeof value === 'string' ? value.split(',').map((part) => part.trim()) : value;
-		const object = Array.isArray(parts) ? Convert.toRecord(parts, Object.keys(properties)) : parts;
+		const object = Array.isArray(parts) ? Convert.toRecord(parts, names) : parts;
 
 		if (Convert.isRecord(object)) {
 			const entries = Object.entries(object).map(([name, item]) => [
@@ -215,14 +263,11 @@ export class Convert {
 	 * @param values The values.
 	 * @param names  The names.
 	 *
-	 * @return The named values, as many as there are both, or the values unchanged without names.
+	 * @return The named values, as many as there are both.
 	 */
-	protected static toRecord(values: unknown[], names: string[]): Record<string, unknown> | unknown[] {
-		if (names.length) {
-			const count = Math.min(values.length, names.length);
-			return Object.fromEntries(names.slice(0, count).map((name, index) => [name, values[index]]));
-		}
-		return values;
+	protected static toRecord(values: unknown[], names: string[]): Record<string, unknown> {
+		const count = Math.min(values.length, names.length);
+		return Object.fromEntries(names.slice(0, count).map((name, index) => [name, values[index]]));
 	}
 
 	/**

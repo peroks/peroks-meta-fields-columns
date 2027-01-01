@@ -127,9 +127,9 @@ class Convert {
 	 * Converts a value to the shape of a REST schema, the way a REST save of post meta expects it.
 	 *
 	 * Only the shape changes: an empty value the schema doesn't accept becomes null (deleted, so the default
-	 * applies), a list string becomes an array and an array a string, a "lat,lng" string an object, and a date or
+	 * applies), a list string becomes an array and a list a string, a "lat,lng" string an object, and a date or
 	 * datetime the stored format of a date or date-time schema, see to_stored_datetime(). Invalid content is kept as it
-	 * is.
+	 * is, and so is an array that would lose its keys or nested parts as a string.
 	 *
 	 * @param mixed  $value The submitted value.
 	 * @param array  $schema The REST schema of the value.
@@ -138,13 +138,12 @@ class Convert {
 	 * @return mixed The converted value, or null for an empty value.
 	 */
 	public static function to_schema( mixed $value, array $schema, string $separator = ',' ): mixed {
-		// A union type like [ 'string', 'null' ] converts as its first type that isn't null.
-		$types = $schema['type'] ?? 'string';
-		$types = array_diff( is_array( $types ) ? $types : [ $types ], [ 'null' ] );
-		$type  = array_shift( $types ) ?? 'string';
+		// Of several types, like [ 'string', 'array' ], core picks the first that fits the value. Otherwise the first is used.
+		$types = array_values( array_diff( (array) ( $schema['type'] ?? 'string' ), [ 'null' ] ) );
+		$type  = rest_get_best_type_for_value( $value, $types ) ?: $types[0] ?? 'string';
 
-		// A string schema gets an array or boolean joined first, which can leave it empty.
-		if ( 'string' === $type && ( is_array( $value ) || is_bool( $value ) ) ) {
+		// A string schema gets a list or boolean joined first, which can leave it empty.
+		if ( 'string' === $type && ( is_bool( $value ) || static::is_flat_list( $value ) ) ) {
 			$value = static::to_string( $value, $separator );
 		}
 
@@ -160,6 +159,18 @@ class Convert {
 			'object'            => static::to_schema_object( $value, $schema ),
 			default             => $value,
 		};
+	}
+
+	/**
+	 * Checks if a value is a list without nested arrays or objects, which can be joined to a string without losing parts.
+	 *
+	 * Like in core's rest_is_array(), a list can have gaps in its keys, i.e. a form without the row name[1].
+	 *
+	 * @param mixed $value The value.
+	 */
+	protected static function is_flat_list( mixed $value ): bool {
+		$is_nested = fn( mixed $item ): bool => is_array( $item ) || is_object( $item );
+		return wp_is_numeric_array( $value ) && ! array_any( $value, $is_nested );
 	}
 
 	/**
@@ -194,7 +205,9 @@ class Convert {
 		// A date has a year, unlike a time of day or "now", and exists, unlike 2026-02-30.
 		if ( $parsed && is_int( $parsed['year'] ) && empty( $parsed['warning_count'] ) ) {
 			$date = date_create( $value, wp_timezone() );
-			return $date ? wp_date( $format, $date->getTimestamp() ) : $value;
+
+			// Not with wp_date(), which plugins can filter to show dates in another calendar.
+			return $date ? $date->setTimezone( wp_timezone() )->format( $format ) : $value;
 		}
 		return $value;
 	}
@@ -221,13 +234,18 @@ class Convert {
 	 * Converts a value to the shape of an object schema, see to_schema().
 	 *
 	 * A string is split on commas, and a list is paired with the schema's properties in their order with
-	 * to_record(), i.e. a "lat,lng" string with lat and lng. Each property is converted to its schema.
+	 * to_record(), i.e. a "lat,lng" string with lat and lng. Each property is converted to its schema. Without
+	 * properties in the schema, the value is kept as it is.
 	 *
 	 * @param mixed $value The value, not empty.
 	 * @param array $schema The object schema.
 	 */
 	protected static function to_schema_object( mixed $value, array $schema ): mixed {
 		$properties = $schema['properties'] ?? [];
+
+		if ( ! $properties ) {
+			return $value;
+		}
 
 		// Empty parts are kept, so a "lat,,alt" doesn't move the altitude to the longitude.
 		$value = is_string( $value ) ? array_map( 'trim', explode( ',', $value ) ) : $value;
@@ -265,14 +283,11 @@ class Convert {
 	 * @param array    $values The values.
 	 * @param string[] $names The names.
 	 *
-	 * @return array The named values, as many as there are both, or the values unchanged without names.
+	 * @return array The named values, as many as there are both.
 	 */
 	protected static function to_record( array $values, array $names ): array {
-		if ( $names ) {
-			$count = min( count( $values ), count( $names ) );
-			return array_combine( array_slice( $names, 0, $count ), array_slice( $values, 0, $count ) );
-		}
-		return $values;
+		$count = min( count( $values ), count( $names ) );
+		return array_combine( array_slice( $names, 0, $count ), array_slice( $values, 0, $count ) );
 	}
 
 	/**
@@ -564,7 +579,7 @@ class Convert {
 	 *
 	 * A string of digits is an attachment ID, anything else is a URL. IDs are
 	 * returned as a positive integer string and URLs are sanitized with
-	 * `esc_url_raw()`.
+	 * `sanitize_url()`.
 	 *
 	 * @param mixed $value The stored media ID or URL.
 	 *
@@ -577,7 +592,7 @@ class Convert {
 			$id = absint( $value );
 			return $id ? strval( $id ) : '';
 		}
-		return esc_url_raw( $value );
+		return sanitize_url( $value );
 	}
 
 	/**

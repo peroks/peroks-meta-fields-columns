@@ -17,6 +17,8 @@ defined( 'ABSPATH' ) || exit;
  * The `format` of a string says how Sanitizer cleans it. `email` and `date-time` are core's formats. The others are the
  * plugin's own, which core ignores: `color`, `date`, `html-class`, `media`, `password`, `richtext`, `text`, `textarea`,
  * `time` and `url`.
+ *
+ * It also looks up the part of a schema that applies to a property or a value, like core does.
  */
 class Schema {
 	/**
@@ -336,6 +338,41 @@ class Schema {
 			$schema['properties'] = array_map( [ static::class, 'add_accepts_empty' ], $schema['properties'] );
 		}
 		return $schema;
+	}
+
+	/**
+	 * Gets the schema of a property like core: by its name, else by a pattern, else the schema of a map.
+	 *
+	 * @param string $name The property name.
+	 * @param array  $schema The schema of the array or object.
+	 *
+	 * @return array The schema, empty for a property the schema doesn't describe.
+	 */
+	public static function get_property( string $name, array $schema ): array {
+		// A map has one schema for its values. It's false for an object without extra properties.
+		$map_schema = $schema['additionalProperties'] ?? [];
+		$map_schema = is_array( $map_schema ) ? $map_schema : [];
+
+		return $schema['properties'][ $name ]
+			?? rest_find_matching_pattern_property_schema( $name, $schema )
+			?? $map_schema;
+	}
+
+	/**
+	 * Adds the anyOf or oneOf schema that the value matches to its schema, so its format is used, like core does.
+	 *
+	 * @param mixed $value The value.
+	 * @param array $schema The schema of the value.
+	 *
+	 * @return array The schema, unchanged without anyOf and oneOf, or when the value doesn't match.
+	 */
+	public static function get_matching( mixed $value, array $schema ): array {
+		$match = match ( true ) {
+			isset( $schema['anyOf'] ) => rest_find_any_matching_schema( $value, $schema, '' ),
+			isset( $schema['oneOf'] ) => rest_find_one_matching_schema( $value, $schema, '' ),
+			default                   => [],
+		};
+		return is_wp_error( $match ) ? $schema : array_replace_recursive( $schema, $match );
 	}
 
 	/**

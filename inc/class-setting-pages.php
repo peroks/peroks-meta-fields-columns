@@ -47,7 +47,7 @@ class Setting_Pages {
 	public array $args;
 
 	/**
-	 * Registers a submenu settings page and returns its instance.
+	 * Registers a settings page and returns its instance.
 	 *
 	 * Register the page's settings with `register_setting()` during the `init` action at the latest, so their default
 	 * values are in place BEFORE they are used with `get_option()` elsewhere in your code.
@@ -115,7 +115,7 @@ class Setting_Pages {
 			'plugin_basename'    => '',
 		] );
 
-		// Adds the submenu page to the admin menu.
+		// Adds the page to the admin menu.
 		add_action( 'admin_menu', [ $this, 'add_menu' ] );
 
 		// Core requires manage_options to save any settings group, unless the group's capability is filtered.
@@ -150,7 +150,7 @@ class Setting_Pages {
 	}
 
 	/**
-	 * Adds a submenu page to the admin menu.
+	 * Adds the settings page to the admin menu, with a top-level item of its own for a `top-menu`.
 	 */
 	public function add_menu(): void {
 		// Create a top-level menu page.
