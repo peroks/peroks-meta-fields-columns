@@ -157,16 +157,22 @@ class Setting_Fields extends Base_Fields {
 			'class'     => Utils::get_field_class( Utils::get_field_type( $args ) ),
 		] );
 
-		// Only the settings form's save is validated, on the options.php screen.
+		// Settings forms are saved on the options.php screen.
 		if ( 'options' === $this->screen->id ) {
-			// Only once, on what was submitted: core runs the filter again on the result when the option is new.
-			$prepare = function ( mixed $value ) use ( &$prepare, $key, $args ): mixed {
-				remove_filter( "sanitize_option_{$key}", $prepare, 5 );
-				return static::prepare_value( $value, $key, $args );
+			// Prepare only the submitted value: core can run the filter again on the result, and other code can
+			// write the option.
+			$prepare = function ( mixed $value, string $option, mixed $original ) use ( $key, $args ): mixed {
+				// Read like options.php does, which checks the nonce. Only compared here, never stored.
+				// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput
+				$submitted = wp_unslash( $_POST[ $key ] ?? null );
+				$submitted = is_string( $submitted ) ? trim( $submitted ) : $submitted;
+
+				// $original is the value core was asked to save, before any filter, not the stored one.
+				return $original === $submitted ? static::prepare_value( $value, $key, $args ) : $value;
 			};
 
 			// Before the sanitize_callback, which is added with the default priority.
-			add_filter( "sanitize_option_{$key}", $prepare, 5 );
+			add_filter( "sanitize_option_{$key}", $prepare, 5, 3 );
 		}
 	}
 
