@@ -203,7 +203,7 @@ class Sanitizer {
 	 * @param mixed $value The converted value.
 	 * @param array $schema The schema of the value.
 	 *
-	 * @return mixed The sanitized value, or the converted value when core refuses or would lose a part of it.
+	 * @return mixed The sanitized value, or the converted value when it doesn't fit the schema or core refuses it.
 	 */
 	protected static function sanitize_from_schema( mixed $value, array $schema ): mixed {
 		// Mostly for a value written by code: the forms and the REST API validate first.
@@ -313,10 +313,13 @@ class Sanitizer {
 	}
 
 	/**
-	 * Checks if core can sanitize a value by its schema without losing a part, at any depth.
+	 * Checks if every array and object in a value is where its schema has one, at any depth.
 	 *
 	 * Core expects a validated value. It would turn an array into "Array" for a string and 1 for a number, fail on an
 	 * object for a string, and empty an object without described properties.
+	 *
+	 * An undeclared property next to described ones still fits, and core removes it. If it was kept, the REST API would
+	 * return null for the whole object.
 	 *
 	 * @param mixed $value The converted value.
 	 * @param array $schema The schema of the value, empty for a part the schema doesn't describe.

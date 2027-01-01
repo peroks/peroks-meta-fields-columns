@@ -255,7 +255,9 @@ when the registration has none:
    or `oneOf` schema it matches.
 
 The callback never refuses a value, as WordPress stores what it returns. An array or object the schema has no place for
-is kept, with its strings sanitized. A value is **validated** before the write, where it can be refused:
+is kept, with its strings sanitized. But when the schema describes some properties of an object, the others are removed,
+unless it allows them with `additionalProperties`: the REST API would return `null` for the whole object if they were
+kept. A value is **validated** before the write, where it can be refused:
 
 | Saved from                     | Before the write                                                   | `sanitize_callback` |
 | :----------------------------- | :----------------------------------------------------------------- | :------------------ |
